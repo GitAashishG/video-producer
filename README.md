@@ -1,0 +1,57 @@
+# video-producer
+
+A durable, quality-biased pipeline that turns raw screen-recording / demo clips
+into a finished, narrated, captioned 1080p video — driven by a high-level
+`project.yaml` spec so you never hand-write ffmpeg/Pillow/TTS scripts again.
+
+The creative work (story, pacing, callouts) is authored in the spec (by you or by
+Copilot via the **video-producer** skill). The deterministic toolkit (`vid`) owns
+all the mechanics: scaling, overlays, neural TTS, original music + ducking,
+loudness normalization, captions, and verification.
+
+## Install / repair
+```bash
+~/video-producer/install.sh      # idempotent: brew tools, venv, models, links `vid`
+vid doctor                       # health check
+```
+
+## Quickstart
+```bash
+mkdir -p ~/video-producer/projects/mydemo && cd $_
+# 1. inspect footage
+vid probe /path/clip.mp4
+vid contact /path/clip.mp4 --start 0 --end 60 --every 4   # then open the PNG
+# 2. write project.yaml  (see ~/.copilot/skills/video-producer/reference.md)
+vid validate project.yaml
+# 3. iterate fast, then finalize
+vid render  project.yaml --quality draft
+vid verify  out/mydemo.mp4 --expect-dur 110 --wh 1920x1080 --fps 30
+vid render  project.yaml --quality final
+```
+
+## What's in the box
+- **Neural narration** (Kokoro), incremental TTS cache, swappable voices.
+- **Original ambient music** synthesized per-length with sidechain ducking, stereo.
+- **Graphics**: themed title/part/outro cards, lower-thirds, safety/info badges,
+  config callout cards, alert frames — all PNG overlays (this ffmpeg lacks
+  drawtext), so typography is crisp and fully styleable via `themes/`.
+- **Assisted event detection** (`vid find-event`, `vid ocr-find`) to pin on-screen
+  moments instead of scrubbing by hand. Advisory + manual override.
+- **Verification contract** (`vid verify`): decode integrity, A/V presence,
+  duration vs spec, loudness (~-14 LUFS), true-peak guard.
+- **Clip cache**: edit one segment, only that clip re-renders.
+
+## Layout
+```
+bin/vid  install.sh  vidkit/  themes/  models/  venv/  projects/<name>/
+```
+`projects/<name>/` holds `project.yaml`, `.vidbuild/` (intermediates), `out/<name>.mp4`.
+
+## Copilot
+A skill at `~/.copilot/skills/video-producer/` lets Copilot drive this end-to-end:
+just say *"make a demo/tutorial video about Y from folder Z"*. Full CLI + spec
+reference: `~/.copilot/skills/video-producer/reference.md`.
+
+## Roadmap (deferred)
+Voice cloning · per-interval VLM captioning · talking-head/b-roll modes ·
+multi-candidate batches · web UI for brief intake + timestamped review notes.

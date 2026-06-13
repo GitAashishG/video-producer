@@ -1,0 +1,44 @@
+name: midnight
+description: Sleek dark tech theme (violet/cyan accents, green/red safety states).
+
+palette:
+  bg:      [8, 9, 14]
+  panel:   [20, 22, 32]
+  panel2:  [28, 31, 44]
+  ink:     [242, 244, 250]
+  sub:     [158, 165, 182]
+  accent:  [139, 110, 255]   # violet
+  accent2: [45, 212, 238]    # cyan
+  ok:      [52, 211, 153]    # green / clear
+  danger:  [244, 63, 94]     # red / alert
+  warn:    [245, 191, 66]    # amber / pause
+  line:    [54, 60, 78]
+
+fonts:
+  bold:    {path: "/System/Library/Fonts/Avenir Next.ttc", index: 0}
+  demi:    {path: "/System/Library/Fonts/Avenir Next.ttc", index: 2}
+  medium:  {path: "/System/Library/Fonts/Avenir Next.ttc", index: 5}
+  regular: {path: "/System/Library/Fonts/Avenir Next.ttc", index: 7}
+  mono:    {path: "/System/Library/Fonts/Menlo.ttc", index: 0}
+
+badges:
+  clear:   {icon: dot,      color: ok}
+  human:   {icon: warn,     color: danger, big: true}
+  stop:    {icon: square,   color: danger}
+  resume:  {icon: triangle, color: ok}
+  info:    {icon: dot,      color: accent2}
+  warn:    {icon: warn,     color: warn}
+  ok:      {icon: dot,      color: ok}
+
+captions:
+  font: medium
+  size: 46
+  position: bottom      # bottom | lower
+  max_chars: 42
+
+transitions:
+  dip_to_black: 0.4
+
+music:
+  base_level: 0.42      # linear gain of music in the mix
+  duck_db: 13           # max attenuation under speech

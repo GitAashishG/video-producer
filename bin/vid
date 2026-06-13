@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# vid - video-producer toolkit entrypoint (location-independent)
+set -euo pipefail
+# Resolve this script's real dir, following symlinks (e.g. ~/.local/bin/vid)
+SOURCE="${BASH_SOURCE[0]}"
+while [ -h "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  [[ $SOURCE != /* ]] && SOURCE="$DIR/$SOURCE"
+done
+BIN_DIR="$(cd -P "$(dirname "$SOURCE")" >/dev/null 2>&1 && pwd)"
+export VIDEO_PRODUCER_HOME="${VIDEO_PRODUCER_HOME:-$(cd "$BIN_DIR/.." && pwd)}"
+export PYTHONPATH="$VIDEO_PRODUCER_HOME:${PYTHONPATH:-}"
+exec "$VIDEO_PRODUCER_HOME/venv/bin/python" -m vidkit.cli "$@"

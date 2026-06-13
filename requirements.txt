@@ -1,0 +1,7 @@
+kokoro-onnx
+soundfile
+Pillow
+numpy
+pyyaml
+jsonschema
+scenedetect

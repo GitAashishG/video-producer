@@ -1,0 +1,29 @@
+# --- Python ---
+venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# --- Large models (re-fetched by install.sh / `vid install`) ---
+models/
+
+# --- Per-project build artifacts, outputs, scratch (never commit media) ---
+projects/*/.vidbuild/
+projects/*/out/
+projects/*/work/
+
+# --- Never commit raw clips / rendered video / audio ---
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.m4v
+*.avi
+*.wav
+*.mp3
+*.aac
+*.flac
+*.m4a
+
+# --- macOS ---
+.DS_Store
