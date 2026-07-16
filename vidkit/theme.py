@@ -2,7 +2,7 @@
 from __future__ import annotations
 import yaml
 from pathlib import Path
-from .util import THEMES, rgba, VidError
+from .util import THEMES, HOME, rgba, VidError
 
 _FONT_CACHE = {}
 
@@ -32,9 +32,12 @@ class Theme:
     def font(self, role, size):
         from PIL import ImageFont
         cfg = self.fonts_cfg.get(role) or self.fonts_cfg["regular"]
-        key = (cfg["path"], cfg.get("index", 0), size)
+        path = Path(cfg["path"])
+        if not path.is_absolute():
+            path = HOME / path          # bundled fonts are repo-relative
+        key = (str(path), cfg.get("index", 0), size)
         if key not in _FONT_CACHE:
-            _FONT_CACHE[key] = ImageFont.truetype(cfg["path"], size, index=cfg.get("index", 0))
+            _FONT_CACHE[key] = ImageFont.truetype(str(path), size, index=cfg.get("index", 0))
         return _FONT_CACHE[key]
 
     # ---- sub-configs ----

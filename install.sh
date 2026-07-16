@@ -1,24 +1,70 @@
 #!/usr/bin/env bash
 # video-producer installer (idempotent). Cost-insensitive, quality-biased.
+# Supports macOS (Homebrew) and Linux (apt / dnf / pacman).
 set -euo pipefail
 HOME_DIR="${VIDEO_PRODUCER_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
 cd "$HOME_DIR"
-echo "==> video-producer install ($HOME_DIR)"
+OS="$(uname -s)"
+echo "==> video-producer install ($HOME_DIR) [$OS]"
 
-# 0. prerequisites
-if ! command -v brew >/dev/null 2>&1; then
-  echo "ERROR: Homebrew is required but not found." >&2
-  echo "       Install it from https://brew.sh then re-run this script." >&2
-  exit 1
-fi
+# ---------- system packages (per OS) ----------
+install_macos() {
+  if ! command -v brew >/dev/null 2>&1; then
+    echo "ERROR: Homebrew is required on macOS but not found." >&2
+    echo "       Install it from https://brew.sh then re-run this script." >&2
+    exit 1
+  fi
+  echo "==> Homebrew tools"
+  local pkgs=(ffmpeg whisper-cpp espeak-ng tesseract)
+  for p in "${pkgs[@]}"; do
+    if brew list "$p" >/dev/null 2>&1; then echo "  [ok] $p"; else echo "  [install] $p"; brew install "$p"; fi
+  done
+  brew upgrade ffmpeg >/dev/null 2>&1 || true   # best-effort: drawtext/libass if available
+}
 
-# 1. brew tools
-echo "==> Homebrew tools"
-brew_pkgs=(ffmpeg whisper-cpp espeak-ng tesseract)
-for p in "${brew_pkgs[@]}"; do
-  if brew list "$p" >/dev/null 2>&1; then echo "  [ok] $p"; else echo "  [install] $p"; brew install "$p"; fi
-done
-brew upgrade ffmpeg >/dev/null 2>&1 || true   # best-effort: drawtext/libass if available
+build_whisper_cpp() {   # Linux has no whisper-cpp package -> build whisper-cli from source
+  if command -v whisper-cli >/dev/null 2>&1; then echo "  [ok] whisper-cli"; return; fi
+  local blddir="$HOME_DIR/.build/whisper.cpp"
+  if [ ! -d "$blddir/.git" ]; then
+    echo "==> building whisper.cpp from source (first run only)"
+    mkdir -p "$HOME_DIR/.build"
+    git clone --depth 1 https://github.com/ggerganov/whisper.cpp "$blddir"
+  fi
+  cmake -S "$blddir" -B "$blddir/build" -DCMAKE_BUILD_TYPE=Release >/dev/null
+  cmake --build "$blddir/build" --config Release -j"$(nproc)"
+  local bin; bin="$(find "$blddir/build" -type f -name whisper-cli 2>/dev/null | head -1)"
+  [ -n "$bin" ] && [ -x "$bin" ] || { echo "ERROR: whisper-cli build failed (binary not found)" >&2; exit 1; }
+  mkdir -p "$HOME/.local/bin"
+  ln -sf "$bin" "$HOME/.local/bin/whisper-cli"
+  echo "==> linked whisper-cli -> $HOME/.local/bin/whisper-cli"
+}
+
+install_linux() {
+  local sudo=""; [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1 && sudo="sudo"
+  if command -v apt-get >/dev/null 2>&1; then
+    echo "==> apt packages"
+    $sudo apt-get update -qq
+    DEBIAN_FRONTEND=noninteractive $sudo apt-get install -y -qq \
+      ffmpeg espeak-ng tesseract-ocr libsndfile1 git cmake build-essential curl
+  elif command -v dnf >/dev/null 2>&1; then
+    echo "==> dnf packages (ffmpeg may require RPM Fusion)"
+    $sudo dnf install -y ffmpeg espeak-ng tesseract libsndfile git cmake gcc-c++ make curl
+  elif command -v pacman >/dev/null 2>&1; then
+    echo "==> pacman packages"
+    $sudo pacman -Sy --noconfirm ffmpeg espeak-ng tesseract libsndfile git cmake base-devel curl
+  else
+    echo "ERROR: no supported package manager (apt/dnf/pacman) found." >&2
+    echo "       Install manually: ffmpeg espeak-ng tesseract libsndfile git cmake a C++ toolchain." >&2
+    exit 1
+  fi
+  build_whisper_cpp
+}
+
+case "$OS" in
+  Darwin) install_macos ;;
+  Linux)  install_linux ;;
+  *) echo "ERROR: unsupported OS '$OS' (need macOS or Linux)." >&2; exit 1 ;;
+esac
 
 # 2. python venv (needs Python >= 3.11; prefer the newest available)
 if [ ! -x "venv/bin/python" ]; then

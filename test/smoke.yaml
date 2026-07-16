@@ -1,0 +1,30 @@
+# Title-only smoke test — no external footage needed.
+# Exercises fonts (title cards), Kokoro TTS, ambient music, mux + loudness.
+# Used by the Dockerfile to validate Linux support end-to-end.
+project:
+  name: smoke
+  theme: midnight
+  voice: am_michael
+  music: ambient
+  output: {width: 1920, height: 1080, fps: 30, quality: draft}
+
+segments:
+  - id: hero
+    kind: title
+    card:
+      style: hero
+      kicker: "VIDEO PRODUCER"
+      title: "Cross-platform smoke test"
+      subtitle: "fonts · neural TTS · music · mux"
+      accent: accent
+    narration: "This is a cross-platform smoke test, rendered end to end."
+
+  - id: outro
+    kind: title
+    card:
+      style: outro
+      title: "Pipeline healthy"
+      chips: ["fonts", "audio", "render"]
+      subtitle: "video-producer"
+      accent: accent2
+    narration: "If you can see these cards and hear this line, the toolkit works here."

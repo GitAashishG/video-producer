@@ -13,12 +13,17 @@ loudness normalization, captions, and verification.
 > clips/renders are gitignored — clone is code-only; `install.sh` rebuilds the rest.
 
 ## Requirements
-- **macOS** with **[Homebrew](https://brew.sh)** — supplies `ffmpeg`, `whisper-cpp`, `espeak-ng`, `tesseract`.
+- **macOS** (via [Homebrew](https://brew.sh)) **or Linux** (Debian/Ubuntu `apt`,
+  Fedora `dnf`, Arch `pacman`). `install.sh` detects the OS and installs `ffmpeg`,
+  `espeak-ng`, `tesseract`, and `libsndfile`. On Linux it also builds `whisper.cpp`
+  from source (no distro package); macOS gets it from the `whisper-cpp` formula.
 - **Python ≥ 3.11** — `install.sh` auto-picks the newest it finds (3.13 → 3.12 → 3.11).
-- **`~/.local/bin` on your `PATH`** (where `vid` is linked). If it isn't:
+- **`~/.local/bin` on your `PATH`** (where `vid` / `whisper-cli` are linked). If it isn't:
   ```bash
-  echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && exec zsh
+  echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && exec zsh   # bash: ~/.bashrc
   ```
+- **Fonts are bundled** (`assets/fonts/` — Inter + JetBrains Mono, OFL). No system
+  fonts required; output is byte-identical across machines and OSes.
 
 ## Install / repair
 ```bash
@@ -47,7 +52,7 @@ vid render  project.yaml --quality final
 - **Neural narration** (Kokoro), incremental TTS cache, swappable voices.
 - **Original ambient music** synthesized per-length with sidechain ducking, stereo.
 - **Graphics**: themed title/part/outro cards, lower-thirds, safety/info badges,
-  config callout cards, alert frames — all PNG overlays (this ffmpeg lacks
+  config callout cards, alert frames — all PNG overlays (Pillow, not ffmpeg
   drawtext), so typography is crisp and fully styleable via `themes/`.
 - **Assisted event detection** (`vid find-event`, `vid ocr-find`) to pin on-screen
   moments instead of scrubbing by hand. Advisory + manual override.
@@ -57,7 +62,7 @@ vid render  project.yaml --quality final
 
 ## Layout
 ```
-bin/vid  install.sh  vidkit/  themes/  skill/  models/  venv/  projects/<name>/
+bin/vid  install.sh  vidkit/  themes/  assets/fonts/  skill/  models/  venv/  projects/<name>/
 ```
 `projects/<name>/` holds `project.yaml`, `.vidbuild/` (intermediates), `out/<name>.mp4`.
 
@@ -66,6 +71,15 @@ The **video-producer** skill ships in [`skill/`](skill/); `install.sh` copies it
 `~/.copilot/skills/video-producer/` so Copilot can drive this end-to-end — just say
 *"make a demo/tutorial video about Y from folder Z"*. Full CLI + spec reference
 (in-repo): [`skill/reference.md`](skill/reference.md).
+
+## Cross-platform
+macOS and Linux are supported from the same `install.sh`. To validate Linux
+support from any machine (incl. a Mac), build the bundled image — it runs the
+installer and a title-only smoke render/verify; a green build means Linux works:
+```bash
+docker build -t video-producer-linux .
+```
+Windows isn't targeted directly — use WSL2 (Ubuntu), where the Linux path applies.
 
 ## Roadmap (deferred)
 Voice cloning · per-interval VLM captioning · talking-head/b-roll modes ·

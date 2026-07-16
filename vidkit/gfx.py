@@ -16,7 +16,7 @@ class Gfx:
     def _f(self, role, size):
         return self.t.font(role, size)
 
-    # Glyphs Avenir Next lacks -> renderable fallbacks (prevents tofu boxes).
+    # Glyphs some theme fonts lack -> renderable fallbacks (prevents tofu boxes).
     GLYPH_FALLBACK = {"→": ">", "⟶": ">", "⇒": ">", "➜": ">", "➔": ">", "▶": ">",
                       "←": "<", "↦": ">", "•": "·", "✓": "", "✗": "x"}
 

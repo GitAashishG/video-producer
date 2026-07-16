@@ -12,6 +12,8 @@ video-producer/                (default clone: ~/mepos/video-producer)
 │                            transcribe, probe, contact, audio, render,
 │                            events, verify, doctor, cli)
 ├── themes/midnight.yaml     default theme (palette, fonts, badges, captions)
+├── assets/fonts/            bundled Inter + JetBrains Mono (OFL) — no system fonts
+├── skill/                   Copilot skill (SKILL.md + this reference.md)
 ├── models/                  whisper ggml + kokoro onnx/voices (gitignored)
 ├── venv/                    python ≥3.11 env (kokoro, soundfile, Pillow, …)
 └── projects/<name>/         project.yaml + .vidbuild/ (artifacts) + out/<name>.mp4
@@ -139,8 +141,12 @@ or in `<project>/.vidbuild/events.json` (e.g. seeded from `vid find-event`).
 - **New theme**: copy `themes/midnight.yaml`, tweak palette/fonts, set `project.theme`.
 
 ## Gotchas / why things are the way they are
-- **This ffmpeg has no `drawtext`/`libass`** → all text is rendered as PNG
-  overlays (Pillow), captions as PNG strips. `vid doctor` shows the active mode.
+- **Text is always PNG overlays** (Pillow), captions as PNG strips — the renderer
+  never relies on ffmpeg `drawtext`/`libass`, so output is identical on macOS and
+  Linux. `vid doctor` reports which ffmpeg text features exist (informational only).
+- **Fonts are bundled** (`assets/fonts/`, Inter + JetBrains Mono, OFL) and referenced
+  by repo-relative path in `themes/midnight.yaml`; non-absolute paths resolve against
+  `VIDEO_PRODUCER_HOME`. Deterministic output across machines — no system fonts.
 - **Loudness is auto-normalized** at mux (two-pass loudnorm → ~-14 LUFS, true peak
   ≤ -1 dBFS via a no-autolevel limiter). `vid verify` enforces it.
 - **Accurate seeking**: `vid contact` uses output-seek per frame, so tile

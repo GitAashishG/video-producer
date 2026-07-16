@@ -7,10 +7,15 @@ __pycache__/
 # --- Large models (re-fetched by install.sh / `vid install`) ---
 models/
 
+# --- whisper.cpp source build (Linux; re-created by install.sh) ---
+.build/
+
 # --- Per-project build artifacts, outputs, scratch (never commit media) ---
 projects/*/.vidbuild/
 projects/*/out/
 projects/*/work/
+test/.vidbuild/
+test/out/
 
 # --- Never commit raw clips / rendered video / audio ---
 *.mp4

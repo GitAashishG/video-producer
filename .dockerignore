@@ -1,0 +1,18 @@
+# Host-specific / heavy dirs are rebuilt inside the image by install.sh.
+.git/
+venv/
+models/
+.build/
+**/__pycache__/
+**/.vidbuild/
+**/out/
+test/.vidbuild/
+test/out/
+projects/*/
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.wav
+*.mp3
+.DS_Store

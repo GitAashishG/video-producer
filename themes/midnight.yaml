@@ -15,11 +15,11 @@ palette:
   line:    [54, 60, 78]
 
 fonts:
-  bold:    {path: "/System/Library/Fonts/Avenir Next.ttc", index: 0}
-  demi:    {path: "/System/Library/Fonts/Avenir Next.ttc", index: 2}
-  medium:  {path: "/System/Library/Fonts/Avenir Next.ttc", index: 5}
-  regular: {path: "/System/Library/Fonts/Avenir Next.ttc", index: 7}
-  mono:    {path: "/System/Library/Fonts/Menlo.ttc", index: 0}
+  bold:    {path: "assets/fonts/Inter-Bold.ttf"}
+  demi:    {path: "assets/fonts/Inter-SemiBold.ttf"}
+  medium:  {path: "assets/fonts/Inter-Medium.ttf"}
+  regular: {path: "assets/fonts/Inter-Regular.ttf"}
+  mono:    {path: "assets/fonts/JetBrainsMono-Regular.ttf"}
 
 badges:
   clear:   {icon: dot,      color: ok}
