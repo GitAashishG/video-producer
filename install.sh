@@ -60,6 +60,18 @@ case ":$PATH:" in
      echo "      echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.zshrc && exec zsh" ;;
 esac
 
+# 4b. install the Copilot skill (repo is the source of truth)
+SKILL_SRC="$HOME_DIR/skill"
+SKILL_DST="$HOME/.copilot/skills/video-producer"
+if [ -d "$SKILL_SRC" ]; then
+  mkdir -p "$(dirname "$SKILL_DST")"
+  rm -rf "$SKILL_DST"
+  cp -R "$SKILL_SRC" "$SKILL_DST"
+  echo "==> installed Copilot skill -> $SKILL_DST"
+else
+  echo "NOTE: no skill/ dir at $SKILL_SRC; skipping Copilot skill install."
+fi
+
 # 5. health check
 echo "==> doctor"
 "$HOME/.local/bin/vid" doctor || true

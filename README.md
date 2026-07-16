@@ -23,7 +23,7 @@ loudness normalization, captions, and verification.
 ## Install / repair
 ```bash
 git clone git@github.com:GitAashishG/video-producer.git ~/mepos/video-producer
-~/mepos/video-producer/install.sh   # idempotent: brew tools, venv, models, links `vid`
+~/mepos/video-producer/install.sh   # idempotent: brew tools, venv, models, links `vid`, installs skill
 vid doctor                          # health check
 ```
 > Private repo — you need access. Using a per-account SSH alias? Swap the host,
@@ -35,7 +35,7 @@ mkdir -p ~/mepos/video-producer/projects/mydemo && cd $_
 # 1. inspect footage
 vid probe /path/clip.mp4
 vid contact /path/clip.mp4 --start 0 --end 60 --every 4   # then open the PNG
-# 2. write project.yaml  (schema + recipes: docs/spec-reference.md)
+# 2. write project.yaml  (schema + recipes: skill/reference.md)
 vid validate project.yaml
 # 3. iterate fast, then finalize
 vid render  project.yaml --quality draft
@@ -57,14 +57,15 @@ vid render  project.yaml --quality final
 
 ## Layout
 ```
-bin/vid  install.sh  vidkit/  themes/  models/  venv/  projects/<name>/
+bin/vid  install.sh  vidkit/  themes/  skill/  models/  venv/  projects/<name>/
 ```
 `projects/<name>/` holds `project.yaml`, `.vidbuild/` (intermediates), `out/<name>.mp4`.
 
 ## Copilot
-A skill at `~/.copilot/skills/video-producer/` lets Copilot drive this end-to-end:
-just say *"make a demo/tutorial video about Y from folder Z"*. Full CLI + spec
-reference (in-repo): [`docs/spec-reference.md`](docs/spec-reference.md).
+The **video-producer** skill ships in [`skill/`](skill/); `install.sh` copies it to
+`~/.copilot/skills/video-producer/` so Copilot can drive this end-to-end — just say
+*"make a demo/tutorial video about Y from folder Z"*. Full CLI + spec reference
+(in-repo): [`skill/reference.md`](skill/reference.md).
 
 ## Roadmap (deferred)
 Voice cloning · per-interval VLM captioning · talking-head/b-roll modes ·
