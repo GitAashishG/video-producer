@@ -1,0 +1,162 @@
+# Video Producer — Spec Reference
+
+Full CLI + `project.yaml` reference for authoring videos with `vid`. For install
+and the quickstart, see the top-level [README](../README.md).
+
+## Layout
+```
+video-producer/                (default clone: ~/mepos/video-producer)
+├── bin/vid                  CLI (symlinked to ~/.local/bin/vid)
+├── install.sh               idempotent installer
+├── vidkit/                  python package (util, theme, spec, gfx, tts,
+│                            transcribe, probe, contact, audio, render,
+│                            events, verify, doctor, cli)
+├── themes/midnight.yaml     default theme (palette, fonts, badges, captions)
+├── models/                  whisper ggml + kokoro onnx/voices (gitignored)
+├── venv/                    python ≥3.11 env (kokoro, soundfile, Pillow, …)
+└── projects/<name>/         project.yaml + .vidbuild/ (artifacts) + out/<name>.mp4
+```
+Env: `VIDEO_PRODUCER_HOME` auto-resolves from the repo location. The `vid` wrapper
+sets `PYTHONPATH` and uses the venv python.
+
+## CLI
+
+| Command | Purpose |
+|---|---|
+| `vid doctor` | Environment health check (tools, models, fonts, ffmpeg features). |
+| `vid probe FILE` | JSON metadata (duration, streams, resolution, fps, aspect). |
+| `vid contact FILE [--start S --end E --every N --cols C --crop x,y,w,h --out P]` | Accurately-timestamped, PIL-labeled contact sheet. **Use to pin events.** |
+| `vid transcribe FILE [--model M --out J]` | Whisper transcript (segments). Defaults to **large-v3-turbo** when present (quality), else small.en. Authoring aid — not used at render time. |
+| `vid find-event FILE --region x,y,w,h [--start --end --fps]` | Color-state transitions (alert/ok) with confidence. Advisory. |
+| `vid ocr-find FILE --text STR [--region x,y,w,h --start --end]` | Time ranges where text appears on screen (tesseract). Advisory. |
+| `vid validate SPEC` | Validate a project.yaml (schema + semantics). |
+| `vid render SPEC [--quality draft\|final]` | Build the video → `out/<name>.mp4`. |
+| `vid verify FILE [--expect-dur D --wh WxH --fps F]` | Quality contract (decode, A/V, duration, LUFS, true-peak). Exit 2 on fail. |
+| `vid themes` | List themes. |
+| `vid install COMP [--force]` | Fetch optional models: `whisper-large`, `whisper-small`, `kokoro`, `voices`. |
+
+`--crop` / `--region` are **fractions** of width/height: `x,y,w,h` (origin
+top-left). Example right panel below the button row: `0.62,0.16,0.20,0.24`.
+
+## Locating on-screen moments (narrated vs un-narrated source)
+
+`start` / `at` / `until` can be a literal time **or** a named `event:`. Two ways to
+find those times:
+
+- **Narrated source** → `vid transcribe clip.mp4 --out t.json` gives you per-line
+  `{start, end, text}`. Use the timestamps as `start:` splice points and rewrite the
+  text into clean `narration:` lines.
+- **Un-narrated source** → pin moments by what's on screen:
+  - `vid ocr-find clip.mp4 --text "Settings" --region 0.6,0,0.4,0.35` → time ranges
+    where that text appears.
+  - `vid find-event clip.mp4 --region 0.62,0.16,0.20,0.24` → visual state transitions.
+  - `vid contact clip.mp4 --start 44 --end 62 --every 2` → eyeball a labeled sheet.
+
+Record the chosen time as an `event:` (below) and reference it with `start: event:NAME`.
+
+> **Audio:** the final always uses **TTS narration + music**; the source clip's own
+> audio is not carried through. Author what you want spoken in `narration:`.
+
+## project.yaml schema
+
+```yaml
+project:
+  name: my-demo                 # output filename stem
+  theme: midnight               # themes/<name>.yaml
+  voice: am_michael             # Kokoro voice (af_heart, am_adam, bm_george, …)
+  tts_speed: 0.96
+  music: ambient                # ambient | none
+  captions: false               # burn PNG captions on footage w/o a lower_third
+  sources_dir: /abs/path        # default: the project.yaml's folder
+  output: {width: 1920, height: 1080, fps: 30, quality: final}
+
+segments:
+  # ---- title card ----
+  - id: intro
+    kind: title
+    card:
+      style: hero               # hero | part | outro
+      kicker: "PRODUCT NAME"
+      title: "THE HEADLINE"
+      subtitle: "one-line value prop"
+      # part style: add  part: "02"
+      # outro style: add chips: ["a","b","c"]
+      accent: accent            # accent | accent2 (palette key)
+    narration: "Spoken line. Segment duration = this line's length."
+
+  # ---- footage ----
+  - id: step1
+    kind: footage
+    source: clip.mp4            # relative to sources_dir
+    start: 49                   # seconds | "mm:ss.s" | "event:NAME"
+    fin: 0.0                    # fade-in from black (cards default to theme dip)
+    fout: 0.0                   # fade-out to black
+    fx:
+      vignette: true
+      scrim: true               # auto-on when lower_third present
+      alert_frame: {color: danger, at: 3.2, until: 9.9}
+    lower_third: {kicker: "LABEL", title: "Line one|Line two", at: 0.8, until: 8, accent: accent}
+    camera_tag: {badge: info, text: "LIVE CAMERA", anchor: abovecam, at: 9.5}
+    callouts:
+      - {badge: info, text: "STEP 2 OF 5", sub: "optional sub", anchor: top-center, at: 3.2, until: 9.9}
+      - {badge: ok,   text: "DONE", anchor: below-prev, at: 6.8}
+    config_card: {kicker: "SETTINGS", title: "Configurable", anchor: center-right, at: 1.4,
+                  rows: [["Format","1080p","accent2"], ["FPS","30","ink"]]}
+    narration: "Spoken line for this footage segment."
+```
+
+Duration: auto from `narration` (TTS length). For a title with no narration, set
+`duration: 5`. The renderer keeps **clip length == narration length** for sync.
+
+### Badges (theme `midnight`)
+`clear` (green dot) · `human` (red, big, warn icon) · `stop` (red square) ·
+`resume` (green triangle) · `info` (cyan dot) · `warn` (amber) · `ok` (green dot).
+Each callout = `{badge, text, sub?, anchor, at, until?}`.
+
+### Anchors
+`top-left/tl`, `top-center/tc`, `top-right/tr`, `center-left/cl`, `center`,
+`center-right/cr`, `bottom-left/bl`, `bottom-right/br`, `below-prev` (under the
+previous badge), `abovecam` (above a bottom-right webcam).
+
+### Card styles
+`hero` (shield + kicker + big title + subtitle), `part` (PART NN + title + sub),
+`outro` (shield + title + chips + subtitle).
+
+### Event references
+Anchor any `start`/`at`/`until` to a named event: `start: "event:step1"`.
+Provide events either in the spec:
+```yaml
+events: {step1: 52.0, done: 60.0}
+```
+or in `<project>/.vidbuild/events.json` (e.g. seeded from `vid find-event`).
+
+## Recipes
+
+- **Pin a moment**: `vid contact clip.mp4 --start 44 --end 62 --every 2 --crop 0.6,0.0,0.4,0.35` then `view` the sheet; or `vid ocr-find clip.mp4 --text "Settings"`.
+- **Change the narrator**: set `project.voice` (e.g. `af_heart`) and re-render.
+- **Candidates**: copy project.yaml → project-b.yaml, change voice/theme/pacing, render both.
+- **Add captions**: `project.captions: true` (applies to footage segments without a lower_third).
+- **New theme**: copy `themes/midnight.yaml`, tweak palette/fonts, set `project.theme`.
+
+## Gotchas / why things are the way they are
+- **This ffmpeg has no `drawtext`/`libass`** → all text is rendered as PNG
+  overlays (Pillow), captions as PNG strips. `vid doctor` shows the active mode.
+- **Loudness is auto-normalized** at mux (two-pass loudnorm → ~-14 LUFS, true peak
+  ≤ -1 dBFS via a no-autolevel limiter). `vid verify` enforces it.
+- **Accurate seeking**: `vid contact` uses output-seek per frame, so tile
+  timestamps are correct. Avoid `ffmpeg -ss T -i … fps=…` for timing (it mislabels).
+- **Clip cache**: clips are keyed by (segment + duration + output + theme + source
+  mtime). Editing one segment re-renders only that clip. TTS is cached by text.
+- **Unsupported glyphs auto-fallback**: the theme font lacks some symbols (e.g. `→`),
+  so gfx maps them to renderable equivalents (`→`→`>`, `•`→`·`). Prefer `·`/`>`
+  in callout text; arrows won't tofu.
+- **Long-video seeks are fast**: `vid contact` uses hybrid fast+accurate seek, so
+  it stays quick even on 10-min 4K sources.
+- **Draft vs final**: draft = veryfast/CRF26 (iterate), final = medium/CRF18.
+
+## Extending
+- Add a CLI subcommand: edit `vidkit/cli.py` (argparse) + a function in the
+  matching module.
+- Add a footage "mode" later: branch in `render._build_clip` on a `seg.mode`.
+- Deferred (not yet built): voice cloning, per-interval VLM captioning, web UI,
+  multi-candidate batch, talking-head compositing.

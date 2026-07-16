@@ -12,12 +12,22 @@ loudness normalization, captions, and verification.
 > Private repo. Lives at `~/mepos/video-producer`. `venv/`, `models/`, and all
 > clips/renders are gitignored — clone is code-only; `install.sh` rebuilds the rest.
 
+## Requirements
+- **macOS** with **[Homebrew](https://brew.sh)** — supplies `ffmpeg`, `whisper-cpp`, `espeak-ng`, `tesseract`.
+- **Python ≥ 3.11** — `install.sh` auto-picks the newest it finds (3.13 → 3.12 → 3.11).
+- **`~/.local/bin` on your `PATH`** (where `vid` is linked). If it isn't:
+  ```bash
+  echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && exec zsh
+  ```
+
 ## Install / repair
 ```bash
-git clone git@github.com-personal:GitAashishG/video-producer.git ~/mepos/video-producer
+git clone git@github.com:GitAashishG/video-producer.git ~/mepos/video-producer
 ~/mepos/video-producer/install.sh   # idempotent: brew tools, venv, models, links `vid`
 vid doctor                          # health check
 ```
+> Private repo — you need access. Using a per-account SSH alias? Swap the host,
+> e.g. `git@github.com-personal:GitAashishG/video-producer.git`.
 
 ## Quickstart
 ```bash
@@ -25,7 +35,7 @@ mkdir -p ~/mepos/video-producer/projects/mydemo && cd $_
 # 1. inspect footage
 vid probe /path/clip.mp4
 vid contact /path/clip.mp4 --start 0 --end 60 --every 4   # then open the PNG
-# 2. write project.yaml  (see ~/.copilot/skills/video-producer/reference.md)
+# 2. write project.yaml  (schema + recipes: docs/spec-reference.md)
 vid validate project.yaml
 # 3. iterate fast, then finalize
 vid render  project.yaml --quality draft
@@ -54,7 +64,7 @@ bin/vid  install.sh  vidkit/  themes/  models/  venv/  projects/<name>/
 ## Copilot
 A skill at `~/.copilot/skills/video-producer/` lets Copilot drive this end-to-end:
 just say *"make a demo/tutorial video about Y from folder Z"*. Full CLI + spec
-reference: `~/.copilot/skills/video-producer/reference.md`.
+reference (in-repo): [`docs/spec-reference.md`](docs/spec-reference.md).
 
 ## Roadmap (deferred)
 Voice cloning · per-interval VLM captioning · talking-head/b-roll modes ·

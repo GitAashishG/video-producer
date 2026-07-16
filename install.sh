@@ -5,6 +5,13 @@ HOME_DIR="${VIDEO_PRODUCER_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
 cd "$HOME_DIR"
 echo "==> video-producer install ($HOME_DIR)"
 
+# 0. prerequisites
+if ! command -v brew >/dev/null 2>&1; then
+  echo "ERROR: Homebrew is required but not found." >&2
+  echo "       Install it from https://brew.sh then re-run this script." >&2
+  exit 1
+fi
+
 # 1. brew tools
 echo "==> Homebrew tools"
 brew_pkgs=(ffmpeg whisper-cpp espeak-ng tesseract)
@@ -13,9 +20,21 @@ for p in "${brew_pkgs[@]}"; do
 done
 brew upgrade ffmpeg >/dev/null 2>&1 || true   # best-effort: drawtext/libass if available
 
-# 2. python venv
+# 2. python venv (needs Python >= 3.11; prefer the newest available)
 if [ ! -x "venv/bin/python" ]; then
-  echo "==> venv (python3.13)"; python3.13 -m venv venv
+  PYBIN=""
+  for cand in python3.13 python3.12 python3.11 python3; do
+    command -v "$cand" >/dev/null 2>&1 || continue
+    if "$cand" -c 'import sys; sys.exit(0 if sys.version_info[:2] >= (3, 11) else 1)' 2>/dev/null; then
+      PYBIN="$cand"; break
+    fi
+  done
+  if [ -z "$PYBIN" ]; then
+    echo "ERROR: need Python >= 3.11 (tried python3.13/3.12/3.11/python3)." >&2
+    echo "       Install one, e.g. 'brew install python@3.13', then re-run." >&2
+    exit 1
+  fi
+  echo "==> venv ($PYBIN $("$PYBIN" -V 2>&1 | awk '{print $2}'))"; "$PYBIN" -m venv venv
 fi
 echo "==> python deps"
 ./venv/bin/python -m pip install -q --upgrade pip
@@ -35,6 +54,11 @@ mkdir -p "$HOME/.local/bin"
 chmod +x bin/vid
 ln -sf "$HOME_DIR/bin/vid" "$HOME/.local/bin/vid"
 echo "==> linked vid -> $HOME/.local/bin/vid"
+case ":$PATH:" in
+  *":$HOME/.local/bin:"*) : ;;
+  *) echo "NOTE: $HOME/.local/bin is not on your PATH. Add it so 'vid' is found:"
+     echo "      echo 'export PATH=\"\$HOME/.local/bin:\$PATH\"' >> ~/.zshrc && exec zsh" ;;
+esac
 
 # 5. health check
 echo "==> doctor"
