@@ -5,7 +5,7 @@ and the quickstart, see the top-level [README](../README.md).
 
 ## Layout
 ```
-video-producer/                (default clone: ~/mepos/video-producer)
+video-producer/                (default clone: ~/video-producer)
 ├── bin/vid                  CLI (symlinked to ~/.local/bin/vid)
 ├── install.sh               idempotent installer
 ├── vidkit/                  python package (util, theme, spec, gfx, tts,

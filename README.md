@@ -9,7 +9,7 @@ Copilot via the **video-producer** skill). The deterministic toolkit (`vid`) own
 all the mechanics: scaling, overlays, neural TTS, original music + ducking,
 loudness normalization, captions, and verification.
 
-> Private repo. Lives at `~/mepos/video-producer`. `venv/`, `models/`, and all
+> Private repo. Lives at `~/video-producer`. `venv/`, `models/`, and all
 > clips/renders are gitignored — clone is code-only; `install.sh` rebuilds the rest.
 
 ## Requirements
@@ -27,8 +27,8 @@ loudness normalization, captions, and verification.
 
 ## Install / repair
 ```bash
-git clone git@github.com:GitAashishG/video-producer.git ~/mepos/video-producer
-~/mepos/video-producer/install.sh   # idempotent: brew tools, venv, models, links `vid`, installs skill
+git clone git@github.com:GitAashishG/video-producer.git ~/video-producer
+~/video-producer/install.sh         # idempotent: brew tools, venv, models, links `vid`, installs skill
 vid doctor                          # health check
 ```
 > Private repo — you need access. Using a per-account SSH alias? Swap the host,
@@ -36,7 +36,7 @@ vid doctor                          # health check
 
 ## Quickstart
 ```bash
-mkdir -p ~/mepos/video-producer/projects/mydemo && cd $_
+mkdir -p ~/video-producer/projects/mydemo && cd $_
 # 1. inspect footage
 vid probe /path/clip.mp4
 vid contact /path/clip.mp4 --start 0 --end 60 --every 4   # then open the PNG

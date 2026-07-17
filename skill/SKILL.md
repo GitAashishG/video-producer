@@ -1,18 +1,18 @@
 ---
 name: video-producer
-description: "Turn raw screen-recording / demo clips into a finished, narrated, captioned 1080p video using the durable `vid` toolkit (~/mepos/video-producer) instead of writing throwaway ffmpeg/Pillow/TTS scripts. USE THIS SKILL whenever the user says: 'make a demo video', 'create a tutorial video', 'turn these clips into a video', 'produce a video from folder X', 'make a video about Y', 'narrated demo', 'video from my recordings', or asks to edit/assemble/narrate/caption screen-recordings into a polished video. The toolkit owns ffmpeg/whisper/Kokoro-TTS/graphics; Copilot's job is to UNDERSTAND the footage and AUTHOR a high-level project.yaml spec, then render + verify + iterate."
+description: "Turn raw screen-recording / demo clips into a finished, narrated, captioned 1080p video using the durable `vid` toolkit (~/video-producer) instead of writing throwaway ffmpeg/Pillow/TTS scripts. USE THIS SKILL whenever the user says: 'make a demo video', 'create a tutorial video', 'turn these clips into a video', 'produce a video from folder X', 'make a video about Y', 'narrated demo', 'video from my recordings', or asks to edit/assemble/narrate/caption screen-recordings into a polished video. The toolkit owns ffmpeg/whisper/Kokoro-TTS/graphics; Copilot's job is to UNDERSTAND the footage and AUTHOR a high-level project.yaml spec, then render + verify + iterate."
 ---
 
 # Video Producer
 
-A durable pipeline lives at **`~/mepos/video-producer`** (a private git repo) with
+A durable pipeline lives at **`~/video-producer`** (a private git repo) with
 a CLI on PATH: **`vid`**.
 Do NOT re-discover tooling or write one-off ffmpeg/Pillow/TTS scripts. Your role
 is the **editor**: understand the footage, author a high-level `project.yaml`, then
 `vid render` + `vid verify` + iterate. The toolkit owns all the mechanics.
 
 Run `vid doctor` first if anything seems off. If `vid` is missing, run
-`~/mepos/video-producer/install.sh`.
+`~/video-producer/install.sh`.
 
 ## Golden workflow
 
