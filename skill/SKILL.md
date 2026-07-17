@@ -5,7 +5,7 @@ description: "Turn raw screen-recording / demo clips into a finished, narrated, 
 
 # Video Producer
 
-A durable pipeline lives at **`~/video-producer`** (a private git repo) with
+A durable pipeline lives at **`~/video-producer`** (a git repo) with
 a CLI on PATH: **`vid`**.
 Do NOT re-discover tooling or write one-off ffmpeg/Pillow/TTS scripts. Your role
 is the **editor**: understand the footage, author a high-level `project.yaml`, then

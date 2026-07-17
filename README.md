@@ -9,8 +9,8 @@ Copilot via the **video-producer** skill). The deterministic toolkit (`vid`) own
 all the mechanics: scaling, overlays, neural TTS, original music + ducking,
 loudness normalization, captions, and verification.
 
-> Private repo. Lives at `~/video-producer`. `venv/`, `models/`, and all
-> clips/renders are gitignored — clone is code-only; `install.sh` rebuilds the rest.
+> Lives at `~/video-producer`. `venv/`, `models/`, and all clips/renders are
+> gitignored — clone is code-only; `install.sh` rebuilds the rest.
 
 ## Requirements
 - **macOS** (via [Homebrew](https://brew.sh)) **or Linux** (Debian/Ubuntu `apt`,
@@ -27,12 +27,11 @@ loudness normalization, captions, and verification.
 
 ## Install / repair
 ```bash
-git clone git@github.com:GitAashishG/video-producer.git ~/video-producer
+git clone https://github.com/GitAashishG/video-producer.git ~/video-producer
 ~/video-producer/install.sh         # idempotent: brew tools, venv, models, links `vid`, installs skill
 vid doctor                          # health check
 ```
-> Private repo — you need access. Using a per-account SSH alias? Swap the host,
-> e.g. `git@github.com-personal:GitAashishG/video-producer.git`.
+> Prefer SSH? `git clone git@github.com:GitAashishG/video-producer.git ~/video-producer`.
 
 ## Quickstart
 ```bash
@@ -84,3 +83,7 @@ Windows isn't targeted directly — use WSL2 (Ubuntu), where the Linux path appl
 ## Roadmap (deferred)
 Voice cloning · per-interval VLM captioning · talking-head/b-roll modes ·
 multi-candidate batches · web UI for brief intake + timestamped review notes.
+
+## License
+MIT — see [`LICENSE`](LICENSE). Bundled fonts (Inter, JetBrains Mono) are under the
+SIL Open Font License; see `assets/fonts/LICENSE-*.txt`.
