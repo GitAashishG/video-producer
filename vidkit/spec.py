@@ -4,6 +4,8 @@ import yaml
 from pathlib import Path
 from .util import VidError
 
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+
 # High-level, editorial schema. Creative leaf nodes stay permissive on purpose;
 # semantic checks below catch the things that actually break a render.
 SCHEMA = {
@@ -18,6 +20,8 @@ SCHEMA = {
                 "theme": {"type": "string"},
                 "voice": {"type": "string"},
                 "tts_speed": {"type": "number"},
+                "tts_provider": {"type": "string", "enum": ["kokoro", "azure"]},
+                "tts_region": {"type": "string"},
                 "music": {"type": "string", "enum": ["ambient", "none"]},
                 "captions": {"type": "boolean"},
                 "sources_dir": {"type": "string"},
@@ -45,6 +49,7 @@ SCHEMA = {
                     "duration": {"type": "number"},
                     "source": {"type": "string"},
                     "start": {},
+                    "speed": {"type": "number", "exclusiveMinimum": 0},
                     "fin": {"type": "number"},
                     "fout": {"type": "number"},
                     "card": {"type": "object"},
@@ -63,6 +68,7 @@ DEFAULT_PROJECT = {
     "theme": "midnight",
     "voice": "am_michael",
     "tts_speed": 0.96,
+    "tts_provider": "kokoro",
     "music": "ambient",
     "captions": True,
     "output": {"width": 1920, "height": 1080, "fps": 30, "quality": "final"},
@@ -118,8 +124,8 @@ def semantic_errors(data):
                 errs.append(f"{sid}: footage segment needs 'source'")
             elif not (sources_dir / src).exists():
                 errs.append(f"{sid}: source not found: {sources_dir / src}")
-            if seg.get("start") is None:
-                errs.append(f"{sid}: footage segment needs 'start'")
+            if seg.get("start") is None and Path(src or "").suffix.lower() not in IMAGE_EXT:
+                errs.append(f"{sid}: footage segment needs 'start' (stills don't)")
         else:  # title
             if not seg.get("card"):
                 errs.append(f"{sid}: title segment needs 'card'")

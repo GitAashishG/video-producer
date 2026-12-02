@@ -3,6 +3,7 @@ from __future__ import annotations
 import json, subprocess, sys
 from pathlib import Path
 from .util import parse_time, ensure_dir, media_duration, VidError
+from .spec import IMAGE_EXT
 from .theme import Theme
 from .gfx import Gfx
 from . import tts as ttsmod
@@ -231,11 +232,17 @@ class Renderer:
             fin = seg.get("fin", self.theme.dip); fout = seg.get("fout", self.theme.dip)
         else:
             src = self.sources / seg["source"]
-            ss = parse_time(seg["start"], self.events)
-            inputs += ["-ss", str(ss), "-t", f"{dur}", "-i", str(src)]
-            fc.append(f"[0:v]scale={self.W}:{self.H}:force_original_aspect_ratio=increase,"
+            speed = float(seg.get("speed", 1.0))
+            if src.suffix.lower() in IMAGE_EXT:  # still: hold for the narration
+                inputs += ["-loop", "1", "-framerate", str(self.FPS), "-t", f"{dur}", "-i", str(src)]
+                pre = ""
+            else:  # speed > 1 plays dur*speed seconds of source in dur seconds
+                ss = parse_time(seg["start"], self.events)
+                inputs += ["-ss", str(ss), "-t", f"{dur*speed:.3f}", "-i", str(src)]
+                pre = f"setpts=PTS/{speed}," if speed != 1.0 else ""
+            fc.append(f"[0:v]{pre}scale={self.W}:{self.H}:force_original_aspect_ratio=increase,"
                       f"crop={self.W}:{self.H},gblur=sigma=26,eq=brightness=-0.13:saturation=0.9,setsar=1[bg]")
-            fc.append(f"[0:v]scale={self.W}:{self.H}:force_original_aspect_ratio=decrease,setsar=1[fg]")
+            fc.append(f"[0:v]{pre}scale={self.W}:{self.H}:force_original_aspect_ratio=decrease,setsar=1[fg]")
             fc.append("[bg][fg]overlay=(W-w)/2:(H-h)/2[base]")
             fin = seg.get("fin", 0.0); fout = seg.get("fout", 0.0)
 

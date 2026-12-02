@@ -94,8 +94,9 @@ segments:
   # ---- footage ----
   - id: step1
     kind: footage
-    source: clip.mp4            # relative to sources_dir
-    start: 49                   # seconds | "mm:ss.s" | "event:NAME"
+    source: clip.mp4            # relative to sources_dir; .png/.jpg/.webp = still held for the narration
+    start: 49                   # seconds | "mm:ss.s" | "event:NAME" (not needed for stills)
+    speed: 1.0                  # >1 fast-forwards: plays duration*speed s of source
     fin: 0.0                    # fade-in from black (cards default to theme dip)
     fout: 0.0                   # fade-out to black
     fx:
