@@ -97,9 +97,15 @@ class Renderer:
             "center": ((W-w)//2, (H-h)//2),
             "abovecam": (W-w-70, 628),
         }
-        if pos in ("below-prev", "below"):
-            px, py, ph = state.get("last_badge", ((W-w)//2, 92, 0))
-            return ((W-w)//2, py + ph - 18)
+        if pos in ("below-prev", "below"):  # stack under the previous badge, same side
+            px, py, pw, ph = state.get("last_badge", ((W-w)//2, 92, w, 0))
+            if px + pw/2 < W/3:
+                x = px
+            elif px + pw/2 > 2*W/3:
+                x = px + pw - w
+            else:
+                x = (W-w)//2
+            return (x, py + ph - 18)
         return table.get(pos, ((W-w)//2, 92))
 
     def _seg_overlays(self, seg, dur):
@@ -113,7 +119,7 @@ class Renderer:
             p = self._save(img, f"{seg['id']}_{name}.png")
             x, y = self._anchor(pos, w, h, state)
             if is_badge:
-                state["last_badge"] = (x, y, h)
+                state["last_badge"] = (x, y, w, h)
             ov.append((p, x, y, max(0.0, t0), min(dur, t1), fd))
 
         def add_full(shared, factory, t0, t1, fd=0.3):
@@ -158,7 +164,7 @@ class Renderer:
         cc = seg.get("config_card")
         if cc:
             img = self.gfx.config_card(cc.get("title", ""), cc.get("kicker", "CONFIG"),
-                                       cc.get("rows", []))
+                                       cc.get("rows", []), width=int(cc.get("width", 760)))
             add(img, "cfg", cc.get("anchor", "center-right"),
                 parse_time(cc.get("at", 1.0), self.events),
                 parse_time(cc.get("until", dur), self.events))
@@ -238,8 +244,15 @@ class Renderer:
                 pre = ""
             else:  # speed > 1 plays dur*speed seconds of source in dur seconds
                 ss = parse_time(seg["start"], self.events)
-                inputs += ["-ss", str(ss), "-t", f"{dur*speed:.3f}", "-i", str(src)]
+                need, avail = dur * speed, media_duration(src) - ss
+                if need > avail + 0.05:
+                    raise VidError(f"{sid}: needs {need:.2f}s of {src.name} from {ss}s, only "
+                                   f"{avail:.2f}s left (lower speed or start, or trim narration)")
+                inputs += ["-ss", str(ss), "-t", f"{need:.3f}", "-i", str(src)]
                 pre = f"setpts=PTS/{speed}," if speed != 1.0 else ""
+            if seg.get("crop"):  # [x, y, w, h] fractions: frame a region of the source
+                cx, cy, cw, ch = (float(v) for v in seg["crop"])
+                pre += f"crop=iw*{cw}:ih*{ch}:iw*{cx}:ih*{cy},"
             fc.append(f"[0:v]{pre}scale={self.W}:{self.H}:force_original_aspect_ratio=increase,"
                       f"crop={self.W}:{self.H},gblur=sigma=26,eq=brightness=-0.13:saturation=0.9,setsar=1[bg]")
             fc.append(f"[0:v]{pre}scale={self.W}:{self.H}:force_original_aspect_ratio=decrease,setsar=1[fg]")
@@ -249,8 +262,9 @@ class Renderer:
         last = "base"; idx = 1
         for (png, x, y, t0, t1, fd) in self._seg_overlays(seg, dur):
             inputs += ["-loop", "1", "-framerate", str(self.FPS), "-t", f"{dur}", "-i", str(png)]
+            # fade out so the overlay is gone at t1: back-to-back captions never overlap
             fc.append(f"[{idx}:v]format=rgba,fade=in:st={t0:.2f}:d={fd}:alpha=1,"
-                      f"fade=out:st={t1:.2f}:d={fd}:alpha=1[o{idx}]")
+                      f"fade=out:st={max(t0 + fd, t1 - fd):.2f}:d={fd}:alpha=1[o{idx}]")
             fc.append(f"[{last}][o{idx}]overlay={int(x)}:{int(y)}[b{idx}]")
             last = f"b{idx}"; idx += 1
 

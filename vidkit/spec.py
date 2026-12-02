@@ -50,6 +50,7 @@ SCHEMA = {
                     "source": {"type": "string"},
                     "start": {},
                     "speed": {"type": "number", "exclusiveMinimum": 0},
+                    "crop": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
                     "fin": {"type": "number"},
                     "fout": {"type": "number"},
                     "card": {"type": "object"},

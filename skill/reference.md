@@ -97,6 +97,7 @@ segments:
     source: clip.mp4            # relative to sources_dir; .png/.jpg/.webp = still held for the narration
     start: 49                   # seconds | "mm:ss.s" | "event:NAME" (not needed for stills)
     speed: 1.0                  # >1 fast-forwards: plays duration*speed s of source
+    crop: [0, 0.2, 1, 0.55]     # optional [x, y, w, h] fractions: frame a region (e.g. part of a phone screenshot)
     fin: 0.0                    # fade-in from black (cards default to theme dip)
     fout: 0.0                   # fade-out to black
     fx:
@@ -108,7 +109,7 @@ segments:
     callouts:
       - {badge: info, text: "STEP 2 OF 5", sub: "optional sub", anchor: top-center, at: 3.2, until: 9.9}
       - {badge: ok,   text: "DONE", anchor: below-prev, at: 6.8}
-    config_card: {kicker: "SETTINGS", title: "Configurable", anchor: center-right, at: 1.4,
+    config_card: {kicker: "SETTINGS", title: "Configurable", anchor: center-right, at: 1.4, width: 760,
                   rows: [["Format","1080p","accent2"], ["FPS","30","ink"]]}
     narration: "Spoken line for this footage segment."
 ```
@@ -124,7 +125,8 @@ Each callout = `{badge, text, sub?, anchor, at, until?}`.
 ### Anchors
 `top-left/tl`, `top-center/tc`, `top-right/tr`, `center-left/cl`, `center`,
 `center-right/cr`, `bottom-left/bl`, `bottom-right/br`, `below-prev` (under the
-previous badge), `abovecam` (above a bottom-right webcam).
+previous badge, aligned to its side: left, centre or right), `abovecam` (above a bottom-right webcam).
+Overlays fade out so they're gone at `until`; back-to-back captions never overlap.
 
 ### Card styles
 `hero` (shield + kicker + big title + subtitle), `part` (PART NN + title + sub),
