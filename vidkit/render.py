@@ -285,7 +285,8 @@ class Renderer:
         mix = self.bdir / "mix.wav"
         m = self.theme.music
         audiomod.build_mix(self.adir, order, mix, music=self.proj["music"],
-                           base_level=m["base_level"], duck_db=m["duck_db"], total_dur=total)
+                           base_level=m["base_level"], duck_db=m["duck_db"], total_dur=total,
+                           durations=self.durs)
         return mix
 
     def _loudnorm_measure(self, mix):

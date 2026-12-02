@@ -75,6 +75,29 @@ def cmd_verify(a):
     return 0 if rep["ok"] else 2
 
 
+def cmd_preview(a):
+    """Phone preview: scaled to --height, bitrate sized to stay under --max-mb."""
+    import subprocess
+    from .util import media_duration
+    src = Path(a.file)
+    out = Path(a.out) if a.out else src.with_name(f"{src.stem}-preview-{a.height}p.mp4")
+    dur = media_duration(src)
+    audio_k = 96
+    video_k = max(200, int(a.max_mb * 8 * 1024 * 0.92 / dur) - audio_k)
+    r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src),
+                        "-vf", f"scale=-2:{a.height}", "-c:v", "libx264", "-preset", "medium",
+                        "-b:v", f"{video_k}k", "-maxrate", f"{int(video_k*1.5)}k",
+                        "-bufsize", f"{video_k*2}k", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", "-b:a", f"{audio_k}k", "-movflags", "+faststart", str(out)],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise VidError(f"preview failed: {r.stderr[-1500:]}")
+    mb = out.stat().st_size / 1048576
+    _out({"preview": str(out), "duration": round(dur, 2), "size_mb": round(mb, 2),
+          "video_kbps": video_k, "under_limit": mb < a.max_mb})
+    return 0 if mb < a.max_mb else 2
+
+
 def cmd_themes(a):
     _out({"themes": [p.stem for p in THEMES.glob("*.yaml")]})
 
@@ -136,6 +159,10 @@ def build_parser():
     sp = sub.add_parser("verify"); sp.add_argument("file")
     sp.add_argument("--expect-dur", type=float, default=None); sp.add_argument("--wh", default=None)
     sp.add_argument("--fps", type=float, default=None); sp.set_defaults(func=cmd_verify)
+
+    sp = sub.add_parser("preview"); sp.add_argument("file")
+    sp.add_argument("--height", type=int, default=540); sp.add_argument("--max-mb", type=float, default=20)
+    sp.add_argument("--out", default=None); sp.set_defaults(func=cmd_preview)
 
     sp = sub.add_parser("install"); sp.add_argument("components", nargs="+")
     sp.add_argument("--force", action="store_true"); sp.set_defaults(func=cmd_install)

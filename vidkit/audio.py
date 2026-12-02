@@ -59,18 +59,29 @@ def _music(N):
 
 
 def build_mix(narration_dir, order, out_wav, music="ambient",
-              base_level=0.42, duck_db=13, total_dur=None):
-    """Concatenate narration <id>.wav in `order`, add ducked stereo music."""
+              base_level=0.42, duck_db=13, total_dur=None, durations=None):
+    """Concatenate narration <id>.wav in `order`, add ducked stereo music.
+    `durations` ({id: seconds}, the clip lengths) pads each segment's narration
+    with silence to its clip length, and gives silent segments (no wav) their
+    gap, so narration stays in sync with the video."""
     import numpy as np, soundfile as sf
     nd = Path(narration_dir)
+    durations = durations or {}
     chunks = []
     for sid in order:
-        a, sr = sf.read(str(nd / f"{sid}.wav"))
-        if a.ndim > 1:
-            a = a.mean(axis=1)
-        if sr != SR:
-            a = np.interp(np.linspace(0, len(a), int(len(a)*SR/sr), endpoint=False),
-                          np.arange(len(a)), a)
+        wav = nd / f"{sid}.wav"
+        if wav.exists():
+            a, sr = sf.read(str(wav))
+            if a.ndim > 1:
+                a = a.mean(axis=1)
+            if sr != SR:
+                a = np.interp(np.linspace(0, len(a), int(len(a)*SR/sr), endpoint=False),
+                              np.arange(len(a)), a)
+        else:
+            a = np.zeros(0, np.float32)
+        want = int(round(durations.get(sid, 0) * SR))
+        if len(a) < want:
+            a = np.concatenate([a, np.zeros(want - len(a))])
         chunks.append(a.astype(np.float32))
     narr = np.concatenate(chunks) if chunks else np.zeros(int((total_dur or 1)*SR), np.float32)
     if total_dur:  # pad/trim narration to match video length exactly
