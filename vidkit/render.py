@@ -314,13 +314,16 @@ class Renderer:
     def _mux(self, master, mix):
         final = self.outdir / f"{self.proj['name']}.mp4"
         m = self._loudnorm_measure(mix)
+        # loudnorm works at 192 kHz; limit at 48 kHz with 2 dB headroom, because AAC
+        # encoding can overshoot a -1.4 dBFS sample peak past 0 dBTP (seen: +0.6 dBTP)
+        lim = "aresample=48000,alimiter=limit=0.79:level=false"
         if m:
             af = ("loudnorm=I=-14:TP=-1.5:LRA=11:linear=true:"
                   f"measured_I={m['input_i']}:measured_TP={m['input_tp']}:"
                   f"measured_LRA={m['input_lra']}:measured_thresh={m['input_thresh']}:"
-                  f"offset={m['target_offset']},alimiter=limit=0.85:level=false")
+                  f"offset={m['target_offset']},{lim}")
         else:
-            af = "loudnorm=I=-14:TP=-1.5:LRA=11,alimiter=limit=0.85:level=false"
+            af = f"loudnorm=I=-14:TP=-1.5:LRA=11,{lim}"
         subprocess.run(["ffmpeg", "-y", "-i", str(master), "-i", str(mix),
                         "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
                         "-af", af, "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
