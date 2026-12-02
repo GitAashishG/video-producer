@@ -49,7 +49,7 @@ vid render  project.yaml --quality final
 ```
 
 ## What's in the box
-- **Neural narration** (Kokoro), incremental TTS cache, swappable voices.
+- **Neural narration**: Kokoro (local) or Azure Speech (`tts_provider: azure`, key from `$AZURE_SPEECH_KEY`), incremental TTS cache, swappable voices.
 - **Original ambient music** synthesized per-length with sidechain ducking, stereo.
 - **Graphics**: themed title/part/outro cards, lower-thirds, safety/info badges,
   config callout cards, alert frames — all PNG overlays (Pillow, not ffmpeg

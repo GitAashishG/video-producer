@@ -65,8 +65,13 @@ Record the chosen time as an `event:` (below) and reference it with `start: even
 project:
   name: my-demo                 # output filename stem
   theme: midnight               # themes/<name>.yaml
-  voice: am_michael             # Kokoro voice (af_heart, am_adam, bm_george, …)
-  tts_speed: 0.96
+  voice: am_michael             # Kokoro voice (af_heart, am_adam, bm_george, …) or Azure voice name
+  tts_speed: 0.96               # Azure: mapped to SSML prosody rate (1.0 = none)
+  tts_provider: kokoro          # kokoro (local) | azure (Azure Speech REST)
+  tts_region: eastus2           # azure only; or AZURE_SPEECH_REGION
+  # azure reads the key ONLY from $AZURE_SPEECH_KEY, never from the spec:
+  #   export AZURE_SPEECH_KEY=$(az cognitiveservices account keys list -n <res> -g <rg> --query key1 -o tsv)
+  # billed characters accumulate in .vidbuild/audio/tts_usage.json
   music: ambient                # ambient | none
   captions: false               # burn PNG captions on footage w/o a lower_third
   sources_dir: /abs/path        # default: the project.yaml's folder

@@ -51,9 +51,12 @@ class Renderer:
     def _tts(self):
         items = [(s["id"], s["narration"]) for s in self.spec["segments"] if s.get("narration")]
         if items:
-            self.log(f"TTS: {len(items)} narration segments (voice={self.proj['voice']})")
+            self.log(f"TTS: {len(items)} narration segments "
+                     f"({self.proj['tts_provider']}, voice={self.proj['voice']})")
             self.durs.update(ttsmod.synth_segments(items, self.adir,
-                             voice=self.proj["voice"], speed=self.proj["tts_speed"]))
+                             voice=self.proj["voice"], speed=self.proj["tts_speed"],
+                             provider=self.proj["tts_provider"],
+                             region=self.proj.get("tts_region")))
 
     def _resolve_durations(self):
         for s in self.spec["segments"]:
