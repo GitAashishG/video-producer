@@ -45,8 +45,26 @@ class Renderer:
         total = sum(self.durs[s["id"]] for s in self.spec["segments"])
         mix = self._audio(total)
         final = self._mux(master, mix)
-        self.log(f"DONE -> {final}")
+        vtt = self._write_vtt(final)
+        self.log(f"DONE -> {final} (+ {vtt.name})")
         return final
+
+    def _write_vtt(self, final):
+        """WebVTT sidecar with the same line breaks and timing as the burned captions,
+        covering every narrated segment (title cards included)."""
+        def ts(t):
+            ms = int(round(t * 1000))
+            return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d}.{ms % 1000:03d}"
+        cues, t0 = ["WEBVTT", ""], 0.0
+        for seg in self.spec["segments"]:
+            dur = self.durs[seg["id"]]
+            if seg.get("narration"):
+                for txt, a, b in self._caption_lines(seg["narration"], dur):
+                    cues += [f"{ts(t0 + a)} --> {ts(t0 + b)}", txt, ""]
+            t0 += dur
+        out = final.with_suffix(".vtt")
+        out.write_text("\n".join(cues))
+        return out
 
     # ---------- steps ----------
     def _tts(self):

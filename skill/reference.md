@@ -32,7 +32,7 @@ sets `PYTHONPATH` and uses the venv python.
 | `vid find-event FILE --region x,y,w,h [--start --end --fps]` | Color-state transitions (alert/ok) with confidence. Advisory. |
 | `vid ocr-find FILE --text STR [--region x,y,w,h --start --end]` | Time ranges where text appears on screen (tesseract). Advisory. |
 | `vid validate SPEC` | Validate a project.yaml (schema + semantics). |
-| `vid render SPEC [--quality draft\|final]` | Build the video → `out/<name>.mp4`. |
+| `vid render SPEC [--quality draft\|final]` | Build the video → `out/<name>.mp4` plus a WebVTT sidecar `out/<name>.vtt` (same cues as the burned captions). |
 | `vid verify FILE [--expect-dur D --wh WxH --fps F]` | Quality contract (decode, A/V, duration, LUFS, true-peak). Exit 2 on fail. |
 | `vid themes` | List themes. |
 | `vid install COMP [--force]` | Fetch optional models: `whisper-large`, `whisper-small`, `kokoro`, `voices`. |

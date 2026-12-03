@@ -31,6 +31,17 @@ class Gfx:
         b = d.textbbox((0, 0), self._safe(s), font=f)
         return b[2] - b[0], b[3] - b[1]
 
+    def _fit(self, d, s, role, size, maxw=None, floor=0.5):
+        """Largest font of `role` up to `size` whose rendering of `s` fits `maxw`
+        (default: frame width minus margins); never below floor*size."""
+        maxw = maxw or self.W - 200
+        lowest = int(size * floor)
+        f = self._f(role, size)
+        while size - 4 >= lowest and self._tw(d, s, f)[0] > maxw:
+            size -= 4
+            f = self._f(role, size)
+        return f
+
     def _text(self, d, xy, s, f, fill, anchor="la", shadow=None):
         s = self._safe(s)
         if shadow:
@@ -86,21 +97,24 @@ class Gfx:
             self._icon(d, "warn", W//2, 360, 34, self._c(accent))
             if fields.get("kicker"):
                 self._text(d, (W//2, 520), fields["kicker"], self._f("demi", 30), self._c("accent2"), "mm")
-            self._text(d, (W//2, 600), fields.get("title", ""), self._f("bold", 116), self._c("ink"), "mm", ((0,0,0,180),3))
+            t = fields.get("title", "")
+            self._text(d, (W//2, 600), t, self._fit(d, t, "bold", 116), self._c("ink"), "mm", ((0,0,0,180),3))
             self._rule(d, W//2-90, 690, 180, self._c(accent))
             if fields.get("subtitle"):
-                self._text(d, (W//2, 752), fields["subtitle"], self._f("medium", 40), self._c("sub"), "mm")
+                self._text(d, (W//2, 752), fields["subtitle"], self._fit(d, fields["subtitle"], "medium", 40), self._c("sub"), "mm")
         elif style == "part":
             if fields.get("part"):
                 self._text(d, (W//2, 430), f"PART  {fields['part']}", self._f("demi", 34), self._c(accent), "mm")
-            self._text(d, (W//2, 540), fields.get("title", ""), self._f("bold", 90), self._c("ink"), "mm", ((0,0,0,170),3))
+            t = fields.get("title", "")
+            self._text(d, (W//2, 540), t, self._fit(d, t, "bold", 90), self._c("ink"), "mm", ((0,0,0,170),3))
             self._rule(d, W//2-90, 620, 180, self._c(accent))
             if fields.get("subtitle"):
-                self._text(d, (W//2, 690), fields["subtitle"], self._f("medium", 38), self._c("sub"), "mm")
+                self._text(d, (W//2, 690), fields["subtitle"], self._fit(d, fields["subtitle"], "medium", 38), self._c("sub"), "mm")
         elif style == "outro":
             self._shield(d, W//2, 330, 76, self._c("panel"), outline=self._c("ok"), ow=5)
             self._icon(d, "dot", W//2, 326, 16, self._c("ok"))
-            self._text(d, (W//2, 470), fields.get("title", ""), self._f("bold", 74), self._c("ink"), "mm", ((0,0,0,170),3))
+            t = fields.get("title", "")
+            self._text(d, (W//2, 470), t, self._fit(d, t, "bold", 74), self._c("ink"), "mm", ((0,0,0,170),3))
             self._rule(d, W//2-80, 540, 160, self._c(accent))
             chips = fields.get("chips", [])
             if chips:
@@ -114,7 +128,7 @@ class Gfx:
                     self._text(d, (x+w//2, y+32), c, cf, self._c("ink"), "mm")
                     x += w + 26
             if fields.get("subtitle"):
-                self._text(d, (W//2, 745), fields["subtitle"], self._f("demi", 36), self._c("accent2"), "mm")
+                self._text(d, (W//2, 745), fields["subtitle"], self._fit(d, fields["subtitle"], "demi", 36), self._c("accent2"), "mm")
         return img.convert("RGB")
 
     # ---------- overlays ----------
@@ -162,7 +176,13 @@ class Gfx:
 
     def config_card(self, title, kicker, rows, width=760, height=None):
         height = height or (152 + 66*len(rows) + 40)
-        cw, ch = width, height
+        # widen (never narrow) so each label and value keep a 40 px gap; cap at 60% of the frame
+        probe = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+        kf, vf = self._f("medium", 34), self._f("mono", 32)
+        need = max([self._tw(probe, str(r[0]), kf)[0] + self._tw(probe, str(r[1]), vf)[0] + 140 for r in rows]
+                   + [self._tw(probe, kicker, self._f("demi", 30))[0] + 150,
+                      self._tw(probe, title or "", self._f("medium", 24))[0] + 150])
+        cw, ch = min(max(width, need), int(self.W * 0.6)), height
         img = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
         gl = Image.new("RGBA", img.size, (0, 0, 0, 0))
