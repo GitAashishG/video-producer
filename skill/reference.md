@@ -74,6 +74,7 @@ project:
   # billed characters accumulate in .vidbuild/audio/tts_usage.json
   music: ambient                # ambient | none
   captions: false               # burn PNG captions on footage w/o a lower_third
+  caption_margin: 64            # px from the bottom; raise (e.g. 150) to clear a UI timeline in the footage; also per segment
   sources_dir: /abs/path        # default: the project.yaml's folder
   output: {width: 1920, height: 1080, fps: 30, quality: final}
 

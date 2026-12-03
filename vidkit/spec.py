@@ -24,6 +24,7 @@ SCHEMA = {
                 "tts_region": {"type": "string"},
                 "music": {"type": "string", "enum": ["ambient", "none"]},
                 "captions": {"type": "boolean"},
+                "caption_margin": {"type": "integer"},
                 "sources_dir": {"type": "string"},
                 "output": {
                     "type": "object",

@@ -194,7 +194,7 @@ class Renderer:
                 w, h = img.size
                 pos = "bottom-left" if seg.get("lower_third") else "caption"
                 if pos == "caption":
-                    x = (self.W - w)//2; y = self.H - h - 64
+                    x = (self.W - w)//2; y = self.H - h - int(seg.get("caption_margin", self.proj.get("caption_margin", 64)))
                     p = self._save(img, f"{seg['id']}_cap{j}.png")
                     ov.append((p, x, y, t0, t1, 0.18))
         return ov
@@ -226,7 +226,8 @@ class Renderer:
     def _clip_key(self, seg, dur):
         import hashlib, json as _json
         parts = [_json.dumps(seg, sort_keys=True), f"{dur:.3f}",
-                 f"{self.W}x{self.H}@{self.FPS}", self.out["quality"], self.proj["theme"]]
+                 f"{self.W}x{self.H}@{self.FPS}", self.out["quality"], self.proj["theme"],
+                 f"cap={self.proj.get('captions')}:{self.proj.get('caption_margin', 64)}"]
         if seg["kind"] == "footage":
             src = self.sources / seg["source"]
             if src.exists():
