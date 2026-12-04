@@ -10,8 +10,9 @@ video-producer/                (default clone: ~/video-producer)
 ├── install.sh               idempotent installer
 ├── vidkit/                  python package (util, theme, spec, gfx, tts,
 │                            transcribe, probe, contact, audio, render,
-│                            events, verify, doctor, cli)
+│                            events, verify, doctor, lint, cli)
 ├── themes/midnight.yaml     default theme (palette, fonts, badges, captions)
+├── presets/                 one project-defaults file per video type (vid presets)
 ├── assets/fonts/            bundled Inter + JetBrains Mono (OFL) — no system fonts
 ├── skill/                   Copilot skill (SKILL.md + this reference.md)
 ├── models/                  whisper ggml + kokoro onnx/voices (gitignored)
@@ -32,9 +33,11 @@ sets `PYTHONPATH` and uses the venv python.
 | `vid find-event FILE --region x,y,w,h [--start --end --fps]` | Color-state transitions (alert/ok) with confidence. Advisory. |
 | `vid ocr-find FILE --text STR [--region x,y,w,h --start --end]` | Time ranges where text appears on screen (tesseract). Advisory. |
 | `vid validate SPEC` | Validate a project.yaml (schema + semantics). |
+| `vid lint SPEC` | Advisory script and layout lint: AI-tell phrasing ("X, not Y", dashes, mid-sentence colons, AI vocabulary), name spelling, cards over 4 rows, more than 2 callouts, captions under 54 px, and a length estimate from the voice's pace against `project.length`. JSON out; exit 1 on findings. Run it before the first render. |
 | `vid render SPEC [--quality draft\|final]` | Build the video → `out/<name>.mp4` plus a WebVTT sidecar `out/<name>.vtt` (same cues as the burned captions). |
 | `vid verify FILE [--expect-dur D --wh WxH --fps F]` | Quality contract (decode, A/V, duration, LUFS, true-peak). Exit 2 on fail. |
 | `vid themes` | List themes. |
+| `vid presets` | List presets (one per video type). |
 | `vid install COMP [--force]` | Fetch optional models: `whisper-large`, `whisper-small`, `kokoro`, `voices`. |
 
 `--crop` / `--region` are **fractions** of width/height: `x,y,w,h` (origin
@@ -64,6 +67,13 @@ Record the chosen time as an `event:` (below) and reference it with `start: even
 ```yaml
 project:
   name: my-demo                 # output filename stem
+  preset: handoff               # presets/<name>.yaml: voice, TTS, music, captions, length for a video type.
+                                #   product-demo | technical-briefing | handoff | daily-status | evidence-clip.
+                                #   Anything set here in project: overrides the preset.
+  length: [60, 150]             # target seconds; vid lint estimates the length and warns outside it
+  lexicon: lexicon.yaml         # pronunciation: inline {word: alias} or {word: {alias, ipa}}, or a YAML path
+                                #   (relative to this file). Azure: <sub alias> or <phoneme ipa>;
+                                #   Kokoro: the alias only. Captions keep the written word.
   theme: midnight               # themes/<name>.yaml
   voice: am_michael             # Kokoro voice (af_heart, am_adam, bm_george, …) or Azure voice name
   tts_speed: 0.96               # Azure: mapped to SSML prosody rate (1.0 = none)
@@ -144,7 +154,8 @@ or in `<project>/.vidbuild/events.json` (e.g. seeded from `vid find-event`).
 ## Recipes
 
 - **Pin a moment**: `vid contact clip.mp4 --start 44 --end 62 --every 2 --crop 0.6,0.0,0.4,0.35` then `view` the sheet; or `vid ocr-find clip.mp4 --text "Settings"`.
-- **Change the narrator**: set `project.voice` (e.g. `af_heart`) and re-render.
+- **Change the narrator**: set `project.voice` (e.g. `af_heart`) and re-render. With a preset, the preset's voice is the default.
+- **Fix a pronunciation**: add the word to `project.lexicon` (e.g. `Aashish: {ipa: "ˈɑːʃiːʃ"}` or `DCRC: "D C R C"`); only segments that use it re-synthesize.
 - **Candidates**: copy project.yaml → project-b.yaml, change voice/theme/pacing, render both.
 - **Add captions**: `project.captions: true` (applies to footage segments without a lower_third).
 - **New theme**: copy `themes/midnight.yaml`, tweak palette/fonts, set `project.theme`.
@@ -160,14 +171,17 @@ or in `<project>/.vidbuild/events.json` (e.g. seeded from `vid find-event`).
   ≤ -1 dBFS via a no-autolevel limiter). `vid verify` enforces it.
 - **Accurate seeking**: `vid contact` uses output-seek per frame, so tile
   timestamps are correct. Avoid `ffmpeg -ss T -i … fps=…` for timing (it mislabels).
-- **Clip cache**: clips are keyed by (segment + duration + output + theme + source
-  mtime). Editing one segment re-renders only that clip. TTS is cached by text.
+- **Clip cache**: clips are keyed by (segment + duration + output + encoder settings +
+  theme contents + the renderer/gfx code + source mtime). Editing one segment re-renders
+  only that clip; changing the theme or vidkit re-renders all. TTS is cached by text,
+  voice, speed and the lexicon entries the text uses.
 - **Unsupported glyphs auto-fallback**: the theme font lacks some symbols (e.g. `→`),
   so gfx maps them to renderable equivalents (`→`→`>`, `•`→`·`). Prefer `·`/`>`
   in callout text; arrows won't tofu.
 - **Long-video seeks are fast**: `vid contact` uses hybrid fast+accurate seek, so
   it stays quick even on 10-min 4K sources.
-- **Draft vs final**: draft = veryfast/CRF26 (iterate), final = medium/CRF18.
+- **Draft vs final**: draft = veryfast/CRF26 (iterate), final = medium/CRF18 capped at
+  6 Mbit/s for 1080p (scaled by frame area), so busy footage stays a deliverable size.
 
 ## Extending
 - Add a CLI subcommand: edit `vidkit/cli.py` (argparse) + a function in the

@@ -102,6 +102,13 @@ def cmd_themes(a):
     _out({"themes": [p.stem for p in THEMES.glob("*.yaml")]})
 
 
+def cmd_presets(a):
+    import yaml
+    from .util import PRESET_DIR
+    _out({p.stem: yaml.safe_load(p.read_text()).get("description", "")
+          for p in sorted(PRESET_DIR.glob("*.yaml"))})
+
+
 def cmd_install(a):
     import urllib.request
     for name in a.components:
@@ -122,11 +129,23 @@ def cmd_validate(a):
     print("spec OK")
 
 
+def cmd_lint(a):
+    from .spec import load_spec
+    from .theme import Theme
+    from .lint import lint
+    spec = load_spec(a.spec)
+    rep = lint(spec, Theme.load(spec["project"]["theme"]))
+    _out(rep)
+    return 0 if rep["ok"] else 1
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="vid", description="video-producer toolkit")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("doctor").set_defaults(func=cmd_doctor)
+    sub.add_parser("presets").set_defaults(func=cmd_presets)
+    sp = sub.add_parser("lint"); sp.add_argument("spec"); sp.set_defaults(func=cmd_lint)
     sub.add_parser("themes").set_defaults(func=cmd_themes)
 
     sp = sub.add_parser("probe"); sp.add_argument("file"); sp.set_defaults(func=cmd_probe)

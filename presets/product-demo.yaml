@@ -1,0 +1,10 @@
+# Product demo: show what works to the team, leadership or other teams. Upbeat, honest.
+description: Upbeat product demo with a hero card, part cards, an outro and a low ambient bed.
+project:
+  tts_provider: azure
+  tts_region: eastus2
+  voice: en-US-Andrew:DragonHDLatestNeural
+  tts_speed: 1.0
+  music: ambient
+  captions: true
+  length: [120, 300]        # seconds; vid lint warns outside this. Long form (6-8 min): override

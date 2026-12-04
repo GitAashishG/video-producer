@@ -6,6 +6,7 @@ from pathlib import Path
 HOME = Path(os.environ.get("VIDEO_PRODUCER_HOME", str(Path.home() / "video-producer")))
 MODELS = HOME / "models"
 THEMES = HOME / "themes"
+PRESET_DIR = HOME / "presets"
 WHISPER_MODEL = MODELS / "ggml-small.en.bin"
 WHISPER_LARGE = MODELS / "ggml-large-v3-turbo.bin"
 KOKORO_ONNX = MODELS / "kokoro" / "kokoro-v1.0.onnx"

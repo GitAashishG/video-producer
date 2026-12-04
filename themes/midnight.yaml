@@ -32,7 +32,7 @@ badges:
 
 captions:
   font: medium
-  size: 46
+  size: 54              # readable at 390 px wide (phone, portrait); vid lint warns below 54
   position: bottom      # bottom | lower
   max_chars: 42
 

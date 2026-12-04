@@ -1,0 +1,10 @@
+# Daily status: the director's private morning report, watched on a phone.
+description: Private morning status report; phone-first, no music, hard cap 2:00.
+project:
+  tts_provider: azure
+  tts_region: eastus2
+  voice: en-US-Ava:DragonHDLatestNeural
+  tts_speed: 1.0
+  music: none
+  captions: true
+  length: [60, 120]
