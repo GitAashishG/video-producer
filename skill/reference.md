@@ -155,7 +155,7 @@ or in `<project>/.vidbuild/events.json` (e.g. seeded from `vid find-event`).
 
 - **Pin a moment**: `vid contact clip.mp4 --start 44 --end 62 --every 2 --crop 0.6,0.0,0.4,0.35` then `view` the sheet; or `vid ocr-find clip.mp4 --text "Settings"`.
 - **Change the narrator**: set `project.voice` (e.g. `af_heart`) and re-render. With a preset, the preset's voice is the default.
-- **Fix a pronunciation**: add the word to `project.lexicon` (e.g. `Aashish: {ipa: "ˈɑːʃiːʃ"}` or `DCRC: "D C R C"`); only segments that use it re-synthesize.
+- **Fix a pronunciation**: add the word to `project.lexicon` (e.g. `Aashish: {ipa: "ˈɑːʃiːʃ"}` or `ROS: "R O S"`); only segments that use it re-synthesize.
 - **Candidates**: copy project.yaml → project-b.yaml, change voice/theme/pacing, render both.
 - **Add captions**: `project.captions: true` (applies to footage segments without a lower_third).
 - **New theme**: copy `themes/midnight.yaml`, tweak palette/fonts, set `project.theme`.
