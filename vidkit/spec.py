@@ -2,7 +2,7 @@
 from __future__ import annotations
 import yaml
 from pathlib import Path
-from .util import VidError
+from .util import PRESET_DIR, VidError
 
 IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
 
@@ -16,6 +16,9 @@ SCHEMA = {
             "type": "object",
             "required": ["name"],
             "properties": {
+                "preset": {"type": "string"},
+                "length": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
+                "lexicon": {"type": ["object", "string"]},
                 "name": {"type": "string"},
                 "theme": {"type": "string"},
                 "voice": {"type": "string"},
@@ -84,10 +87,13 @@ def load_spec(path):
     data = yaml.safe_load(path.read_text())
     _validate_schema(data)
 
-    proj = {**DEFAULT_PROJECT, **(data.get("project") or {})}
+    preset = (data.get("project") or {}).get("preset")
+    proj = {**DEFAULT_PROJECT, **load_preset(preset), **(data.get("project") or {})} if preset \
+        else {**DEFAULT_PROJECT, **(data.get("project") or {})}
     proj["output"] = {**DEFAULT_PROJECT["output"], **(proj.get("output") or {})}
     if not proj.get("sources_dir"):
         proj["sources_dir"] = str(path.parent)
+    proj["lexicon"] = load_lexicon(proj.get("lexicon"), path.parent)
     data["project"] = proj
 
     errors = semantic_errors(data)
@@ -95,6 +101,38 @@ def load_spec(path):
         raise VidError("spec validation failed:\n  - " + "\n  - ".join(errors))
     data["_spec_path"] = str(path)
     return data
+
+
+def preset_names():
+    return sorted(p.stem for p in PRESET_DIR.glob("*.yaml"))
+
+
+def load_preset(name):
+    """Project defaults for a video type (presets/<name>.yaml). Spec values override them."""
+    p = PRESET_DIR / f"{name}.yaml"
+    if not p.exists():
+        raise VidError(f"unknown preset: {name} (have: {', '.join(preset_names())})")
+    return dict(yaml.safe_load(p.read_text()).get("project") or {})
+
+
+def load_lexicon(lex, base):
+    """Pronunciation lexicon: {word: alias} or {word: {alias?, ipa?}}, inline or a YAML
+    file path (relative to the spec). Returns {word: {"alias"?: str, "ipa"?: str}}."""
+    if not lex:
+        return {}
+    if isinstance(lex, str):
+        p = Path(lex).expanduser()
+        p = p if p.is_absolute() else Path(base) / p
+        if not p.exists():
+            raise VidError(f"lexicon not found: {p}")
+        lex = yaml.safe_load(p.read_text()) or {}
+    out = {}
+    for word, v in lex.items():
+        entry = {"alias": v} if isinstance(v, str) else dict(v or {})
+        if (not entry.get("alias") and not entry.get("ipa")) or set(entry) - {"alias", "ipa"}:
+            raise VidError(f"lexicon entry {word!r}: give an alias string or {{alias, ipa}}")
+        out[str(word)] = entry
+    return out
 
 
 def _validate_schema(data):

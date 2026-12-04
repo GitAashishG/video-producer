@@ -57,11 +57,17 @@ vid render  project.yaml --quality final
   moments instead of scrubbing by hand. Advisory + manual override.
 - **Verification contract** (`vid verify`): decode integrity, A/V presence,
   duration vs spec, loudness (~-14 LUFS), true-peak guard.
+- **Presets per video type** (`project.preset`, `vid presets`): product demo, technical
+  briefing, handoff, daily status and evidence clip, each with its voice, music, captions
+  and target length.
+- **Script lint** (`vid lint`): AI-tell phrasing, name spelling, phone-legibility limits
+  and a length estimate, before any TTS is spent.
+- **Pronunciation lexicon** (`project.lexicon`): aliases or IPA per word.
 - **Clip cache**: edit one segment, only that clip re-renders.
 
 ## Layout
 ```
-bin/vid  install.sh  vidkit/  themes/  assets/fonts/  skill/  models/  venv/  projects/<name>/
+bin/vid  install.sh  vidkit/  themes/  presets/  assets/fonts/  skill/  models/  venv/  projects/<name>/
 ```
 `projects/<name>/` holds `project.yaml`, `.vidbuild/` (intermediates), `out/<name>.mp4`.
 

@@ -1,6 +1,6 @@
 """Deterministic renderer: project spec -> clips -> concat -> mux."""
 from __future__ import annotations
-import json, subprocess, sys
+import hashlib, json, subprocess, sys
 from pathlib import Path
 from .util import parse_time, ensure_dir, media_duration, VidError
 from .spec import IMAGE_EXT
@@ -9,7 +9,12 @@ from .gfx import Gfx
 from . import tts as ttsmod
 from . import audio as audiomod
 
-PRESETS = {"draft": ("veryfast", "26"), "final": ("medium", "18")}
+# quality -> (x264 preset, CRF, max kbit/s at 1920x1080 or None). The final cap keeps
+# busy footage (sim renders hit 8.3 Mbit/s at CRF 18 alone) at a deliverable size.
+PRESETS = {"draft": ("veryfast", "26", None), "final": ("medium", "18", 6000)}
+# Clips are cached; a change to the code that draws or encodes them must invalidate them.
+_CODE_SIG = hashlib.sha256(b"".join((Path(__file__).parent / f).read_bytes()
+                                    for f in ("render.py", "gfx.py", "theme.py"))).hexdigest()[:12]
 
 
 class Renderer:
@@ -75,7 +80,8 @@ class Renderer:
             self.durs.update(ttsmod.synth_segments(items, self.adir,
                              voice=self.proj["voice"], speed=self.proj["tts_speed"],
                              provider=self.proj["tts_provider"],
-                             region=self.proj.get("tts_region")))
+                             region=self.proj.get("tts_region"),
+                             lexicon=self.proj.get("lexicon")))
 
     def _resolve_durations(self):
         for s in self.spec["segments"]:
@@ -223,10 +229,19 @@ class Renderer:
         return out
 
     # ---------- clip building ----------
+    def _encoder(self):
+        """x264 args for this quality; the bitrate cap scales with the frame area."""
+        preset, crf, kbps = PRESETS.get(self.out["quality"], PRESETS["final"])
+        args = ["-preset", preset, "-crf", crf]
+        if kbps:
+            cap = int(kbps * self.W * self.H / (1920 * 1080))
+            args += ["-maxrate", f"{cap}k", "-bufsize", f"{2 * cap}k"]
+        return args
+
     def _clip_key(self, seg, dur):
-        import hashlib, json as _json
-        parts = [_json.dumps(seg, sort_keys=True), f"{dur:.3f}",
-                 f"{self.W}x{self.H}@{self.FPS}", self.out["quality"], self.proj["theme"],
+        parts = [json.dumps(seg, sort_keys=True), f"{dur:.3f}",
+                 f"{self.W}x{self.H}@{self.FPS}", " ".join(self._encoder()),
+                 json.dumps(self.theme.data, sort_keys=True), _CODE_SIG,
                  f"cap={self.proj.get('captions')}:{self.proj.get('caption_margin', 64)}"]
         if seg["kind"] == "footage":
             src = self.sources / seg["source"]
@@ -242,7 +257,6 @@ class Renderer:
         if out.exists() and keyf.exists() and keyf.read_text() == key:
             self.log(f"  clip {sid}  {dur:.2f}s  [cached]")
             return out
-        preset, crf = PRESETS.get(self.out["quality"], PRESETS["final"])
         inputs, fc = [], []
 
         if seg["kind"] == "title":
@@ -296,8 +310,8 @@ class Renderer:
         fc.append(f"[{last}]" + ",".join(tail) + "[outv]")
 
         cmd = ["ffmpeg", "-y", *inputs, "-filter_complex", ";".join(fc),
-               "-map", "[outv]", "-r", str(self.FPS), "-c:v", "libx264", "-preset", preset,
-               "-crf", crf, "-pix_fmt", "yuv420p", "-t", f"{dur}", str(out)]
+               "-map", "[outv]", "-r", str(self.FPS), "-c:v", "libx264", *self._encoder(),
+               "-pix_fmt", "yuv420p", "-t", f"{dur}", str(out)]
         r = subprocess.run(cmd, capture_output=True, text=True)
         if r.returncode != 0:
             raise VidError(f"render failed for {sid}:\n{r.stderr[-2500:]}")

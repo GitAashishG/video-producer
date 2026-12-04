@@ -1,0 +1,10 @@
+# Technical briefing: explain a system, result or decision to engineers. No music.
+description: Technical briefing for engineers; spoken opener, chapters, no music.
+project:
+  tts_provider: azure
+  tts_region: eastus2
+  voice: en-US-Brian:DragonHDLatestNeural
+  tts_speed: 1.0
+  music: none
+  captions: true
+  length: [180, 360]

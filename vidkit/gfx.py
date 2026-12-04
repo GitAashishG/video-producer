@@ -181,7 +181,7 @@ class Gfx:
         kf, vf = self._f("medium", 34), self._f("mono", 32)
         need = max([self._tw(probe, str(r[0]), kf)[0] + self._tw(probe, str(r[1]), vf)[0] + 140 for r in rows]
                    + [self._tw(probe, kicker, self._f("demi", 30))[0] + 150,
-                      self._tw(probe, title or "", self._f("medium", 24))[0] + 150])
+                      self._tw(probe, title or "", self._f("medium", 28))[0] + 150])
         cw, ch = min(max(width, need), int(self.W * 0.6)), height
         img = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
         d = ImageDraw.Draw(img)
@@ -193,7 +193,7 @@ class Gfx:
         self._icon(d, "square", 70, 78, 16, self._c("accent"))
         self._text(d, (100, 58), kicker, self._f("demi", 30), self._c("accent2"), "la")
         if title:
-            self._text(d, (100, 84), title, self._f("medium", 24), self._c("sub"), "la")
+            self._text(d, (100, 86), title, self._f("medium", 28), self._c("sub"), "la")
         d.line([(44, 128), (cw-44, 128)], fill=self._c("line"), width=2)
         y = 152
         for row in rows:

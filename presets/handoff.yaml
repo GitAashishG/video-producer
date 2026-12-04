@@ -1,0 +1,10 @@
+# Handoff: one PR or feature for the team taking it over, played back to back in meetings.
+description: PR handoff walkthrough; spoken opener at 0 s, no music, silent end card, hard cap 2:30.
+project:
+  tts_provider: azure
+  tts_region: eastus2
+  voice: en-US-Brian:DragonHDLatestNeural
+  tts_speed: 1.0
+  music: none
+  captions: true
+  length: [60, 150]
