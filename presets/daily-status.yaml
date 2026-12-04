@@ -7,4 +7,5 @@ project:
   tts_speed: 1.0
   music: none
   captions: true
+  accent: warn              # amber
   length: [60, 120]

@@ -58,11 +58,15 @@ vid render  project.yaml --quality final
 - **Verification contract** (`vid verify`): decode integrity, A/V presence,
   duration vs spec, loudness (~-14 LUFS), true-peak guard.
 - **Presets per video type** (`project.preset`, `vid presets`): product demo, technical
-  briefing, handoff, daily status and evidence clip, each with its voice, music, captions
-  and target length.
+  briefing, handoff, daily status and evidence clip, each with its voice, music, captions,
+  accent colour and target length.
 - **Script lint** (`vid lint`): AI-tell phrasing, name spelling, phone-legibility limits
   and a length estimate, before any TTS is spent.
 - **Pronunciation lexicon** (`project.lexicon`): aliases or IPA per word.
+- **Presenter audio** (`audio: source`): keep a recorded voice on a segment instead of TTS,
+  captioned from a Whisper transcript you can correct.
+- **Captions** broken at phrase boundaries, burned in and as a WebVTT sidecar;
+  `vid phone-sheet` shows them at phone width.
 - **Clip cache**: edit one segment, only that clip re-renders.
 
 ## Layout

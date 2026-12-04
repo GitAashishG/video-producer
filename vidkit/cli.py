@@ -40,6 +40,13 @@ def cmd_contact(a):
                        cols=a.cols, crop=crop, theme=a.theme))
 
 
+def cmd_phone_sheet(a):
+    from .contact import phone_sheet
+    at = [float(x) for x in a.at.split(",")] if a.at else None
+    out = a.out or str(Path(a.file).with_suffix("")) + "_phone.png"
+    _out(phone_sheet(a.file, out, at=at, n=a.n, width=a.width, cols=a.cols))
+
+
 def cmd_transcribe(a):
     from .transcribe import transcribe
     _out(transcribe(a.file, model=a.model, out_json=a.out))
@@ -156,6 +163,12 @@ def build_parser():
     sp.add_argument("--cols", type=int, default=5); sp.add_argument("--crop", default=None)
     sp.add_argument("--theme", default="midnight"); sp.add_argument("--out", default=None)
     sp.set_defaults(func=cmd_contact)
+
+    sp = sub.add_parser("phone-sheet", help="frames at phone width (390 px) for legibility QA")
+    sp.add_argument("file"); sp.add_argument("--at", default=None, help="t1,t2,... seconds")
+    sp.add_argument("--n", type=int, default=6); sp.add_argument("--width", type=int, default=390)
+    sp.add_argument("--cols", type=int, default=3); sp.add_argument("--out", default=None)
+    sp.set_defaults(func=cmd_phone_sheet)
 
     sp = sub.add_parser("transcribe"); sp.add_argument("file")
     sp.add_argument("--model", default=None); sp.add_argument("--out", default=None)

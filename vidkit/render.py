@@ -2,19 +2,21 @@
 from __future__ import annotations
 import hashlib, json, subprocess, sys
 from pathlib import Path
-from .util import parse_time, ensure_dir, media_duration, VidError
+from .util import parse_time, ensure_dir, media_duration, run, VidError
 from .spec import IMAGE_EXT
 from .theme import Theme
 from .gfx import Gfx
 from . import tts as ttsmod
 from . import audio as audiomod
+from .captions import split_lines, timed
 
 # quality -> (x264 preset, CRF, max kbit/s at 1920x1080 or None). The final cap keeps
 # busy footage (sim renders hit 8.3 Mbit/s at CRF 18 alone) at a deliverable size.
 PRESETS = {"draft": ("veryfast", "26", None), "final": ("medium", "18", 6000)}
 # Clips are cached; a change to the code that draws or encodes them must invalidate them.
 _CODE_SIG = hashlib.sha256(b"".join((Path(__file__).parent / f).read_bytes()
-                                    for f in ("render.py", "gfx.py", "theme.py"))).hexdigest()[:12]
+                                    for f in ("render.py", "gfx.py", "theme.py", "captions.py"))).hexdigest()[:12]
+LEAD, TAIL = 0.30, 0.55     # silence tts.synth puts around each narration line
 
 
 class Renderer:
@@ -25,6 +27,12 @@ class Renderer:
         self.out = self.proj["output"]
         self.W, self.H, self.FPS = self.out["width"], self.out["height"], self.out["fps"]
         self.theme = Theme.load(self.proj["theme"])
+        acc = self.proj.get("accent")
+        if acc:  # per-project (preset) accent: a palette key or [r, g, b]
+            pal = self.theme.palette
+            if isinstance(acc, str) and acc not in pal:
+                raise VidError(f"accent {acc!r} isn't a palette colour ({', '.join(pal)})")
+            pal["accent"] = list(pal[acc] if isinstance(acc, str) else acc)
         self.gfx = Gfx(self.theme, self.W, self.H)
         self.sources = Path(self.proj["sources_dir"])
         sp = Path(spec.get("_spec_path", self.sources / "project.yaml")).resolve()
@@ -39,12 +47,14 @@ class Renderer:
             self.events.update({k: v.get("at", v) if isinstance(v, dict) else v
                                 for k, v in json.loads(ev.read_text()).items()})
         self.durs = {}
+        self.transcripts = {}
         self._shared_cache = set()
 
     # ---------- pipeline ----------
     def run(self):
         self._tts()
         self._resolve_durations()
+        self._source_audio()
         clips = [self._build_clip(seg) for seg in self.spec["segments"]]
         master = self._concat(clips)
         total = sum(self.durs[s["id"]] for s in self.spec["segments"])
@@ -56,16 +66,15 @@ class Renderer:
 
     def _write_vtt(self, final):
         """WebVTT sidecar with the same line breaks and timing as the burned captions,
-        covering every narrated segment (title cards included)."""
+        covering every narrated or source-audio segment (title cards included)."""
         def ts(t):
             ms = int(round(t * 1000))
             return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d}.{ms % 1000:03d}"
         cues, t0 = ["WEBVTT", ""], 0.0
         for seg in self.spec["segments"]:
             dur = self.durs[seg["id"]]
-            if seg.get("narration"):
-                for txt, a, b in self._caption_lines(seg["narration"], dur):
-                    cues += [f"{ts(t0 + a)} --> {ts(t0 + b)}", txt, ""]
+            for txt, a, b in self._cues(seg, dur):
+                cues += [f"{ts(t0 + a)} --> {ts(t0 + b)}", txt, ""]
             t0 += dur
         out = final.with_suffix(".vtt")
         out.write_text("\n".join(cues))
@@ -92,6 +101,36 @@ class Renderer:
                 self.durs[s["id"]] = float(s["duration"])
             else:
                 self.durs[s["id"]] = 5.0
+
+    def _source_audio(self):
+        """Segments with `audio: source` keep the footage's own sound (a presenter's voice)
+        instead of TTS: extract it as that segment's narration track, and transcribe it once
+        for captions. The transcript (.vidbuild/transcripts/<id>.json) is regenerated only
+        when the source, start or duration change, so hand corrections to its text stick."""
+        from .transcribe import transcribe
+        tdir = self.bdir / "transcripts"
+        for seg in self.spec["segments"]:
+            if seg.get("audio") != "source":
+                continue
+            sid, dur = seg["id"], self.durs[seg["id"]]
+            src = self.sources / seg["source"]
+            ss = parse_time(seg["start"], self.events)
+            st = src.stat()
+            sig = f"source|{src}|{st.st_size}:{int(st.st_mtime)}|{ss}|{dur:.3f}"
+            wav, key = self.adir / f"{sid}.wav", self.adir / f"{sid}.key"
+            if not (wav.exists() and key.exists() and key.read_text() == sig):
+                if ss + dur > media_duration(src) + 0.05:
+                    raise VidError(f"{sid}: needs {dur:.2f}s of {src.name} from {ss}s; it's shorter")
+                self.log(f"  source audio {sid}  {dur:.2f}s from {src.name} @ {ss}s")
+                run(["ffmpeg", "-y", "-ss", str(ss), "-t", f"{dur:.3f}", "-i", str(src), "-vn",
+                     "-af", "loudnorm=I=-16:TP=-2:LRA=11", "-ac", "1", "-ar", "48000", str(wav)])
+                key.write_text(sig)
+            tj, tk = tdir / f"{sid}.json", tdir / f"{sid}.key"
+            if not (tj.exists() and tk.exists() and tk.read_text() == sig):
+                ensure_dir(tdir)
+                transcribe(wav, out_json=tj)
+                tk.write_text(sig)
+            self.transcripts[sid] = json.loads(tj.read_text())["segments"]
 
     def _save(self, img, name):
         p = self.gdir / name
@@ -193,39 +232,26 @@ class Renderer:
                 parse_time(cc.get("at", 1.0), self.events),
                 parse_time(cc.get("until", dur), self.events))
 
-        if self.proj.get("captions") and seg.get("narration") and seg["kind"] == "footage" \
-                and not seg.get("lower_third"):
-            for j, (txt, t0, t1) in enumerate(self._caption_lines(seg["narration"], dur)):
+        if self.proj.get("captions") and seg["kind"] == "footage" and not seg.get("lower_third"):
+            margin = int(seg.get("caption_margin", self.proj.get("caption_margin", 64)))
+            for j, (txt, t0, t1) in enumerate(self._cues(seg, dur)):
                 img = self.gfx.caption(txt)
                 w, h = img.size
-                pos = "bottom-left" if seg.get("lower_third") else "caption"
-                if pos == "caption":
-                    x = (self.W - w)//2; y = self.H - h - int(seg.get("caption_margin", self.proj.get("caption_margin", 64)))
-                    p = self._save(img, f"{seg['id']}_cap{j}.png")
-                    ov.append((p, x, y, t0, t1, 0.18))
+                p = self._save(img, f"{seg['id']}_cap{j}.png")
+                ov.append((p, (self.W - w)//2, self.H - h - margin, t0, t1, 0.18))
         return ov
 
-    def _caption_lines(self, text, dur):
-        cap = self.theme.captions
-        maxc = cap.get("max_chars", 42)
-        words = text.split()
-        lines, cur = [], ""
-        for w in words:
-            if len(cur) + len(w) + 1 > maxc and cur:
-                lines.append(cur); cur = w
-            else:
-                cur = (cur + " " + w).strip()
-        if cur:
-            lines.append(cur)
-        lead, tail = 0.30, 0.55
-        span = max(0.1, dur - lead - tail)
-        total_chars = sum(len(l) for l in lines) or 1
+    def _cues(self, seg, dur):
+        """Caption cues [(text, start, end)] within a segment: narration spread over the
+        TTS line, or source audio's transcript, line-broken at phrase boundaries."""
+        maxc = self.theme.captions.get("max_chars", 42)
+        if seg.get("narration"):
+            return timed(split_lines(seg["narration"], maxc), LEAD, dur - TAIL)
         out = []
-        t = lead
-        for l in lines:
-            d = span * (len(l) / total_chars)
-            out.append((l, round(t, 2), round(t + d, 2)))
-            t += d
+        for s in self.transcripts.get(seg["id"], []):
+            a, b = max(0.0, s["start"]), min(dur, s["end"])
+            if s["text"].strip() and b > a:
+                out += timed(split_lines(s["text"], maxc), a, b)
         return out
 
     # ---------- clip building ----------
@@ -242,7 +268,8 @@ class Renderer:
         parts = [json.dumps(seg, sort_keys=True), f"{dur:.3f}",
                  f"{self.W}x{self.H}@{self.FPS}", " ".join(self._encoder()),
                  json.dumps(self.theme.data, sort_keys=True), _CODE_SIG,
-                 f"cap={self.proj.get('captions')}:{self.proj.get('caption_margin', 64)}"]
+                 f"cap={self.proj.get('captions')}:{self.proj.get('caption_margin', 64)}",
+                 json.dumps(self.transcripts.get(seg["id"]))]  # hand-corrected captions re-render
         if seg["kind"] == "footage":
             src = self.sources / seg["source"]
             if src.exists():

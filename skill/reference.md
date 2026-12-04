@@ -29,6 +29,7 @@ sets `PYTHONPATH` and uses the venv python.
 | `vid doctor` | Environment health check (tools, models, fonts, ffmpeg features). |
 | `vid probe FILE` | JSON metadata (duration, streams, resolution, fps, aspect). |
 | `vid contact FILE [--start S --end E --every N --cols C --crop x,y,w,h --out P]` | Accurately-timestamped, PIL-labeled contact sheet. **Use to pin events.** |
+| `vid phone-sheet FILE [--at t1,t2,… \| --n N] [--width 390 --cols 3 --out P]` | Frames scaled to a phone held upright (390 px wide) for legibility QA: can you read the captions and cards? |
 | `vid transcribe FILE [--model M --out J]` | Whisper transcript (segments). Defaults to **large-v3-turbo** when present (quality), else small.en. Authoring aid — not used at render time. |
 | `vid find-event FILE --region x,y,w,h [--start --end --fps]` | Color-state transitions (alert/ok) with confidence. Advisory. |
 | `vid ocr-find FILE --text STR [--region x,y,w,h --start --end]` | Time ranges where text appears on screen (tesseract). Advisory. |
@@ -59,8 +60,9 @@ find those times:
 
 Record the chosen time as an `event:` (below) and reference it with `start: event:NAME`.
 
-> **Audio:** the final always uses **TTS narration + music**; the source clip's own
-> audio is not carried through. Author what you want spoken in `narration:`.
+> **Audio:** by default every segment is **TTS narration** (plus music where the project
+> has it) and the source clip's own audio is dropped. To keep a presenter's recorded voice,
+> set `audio: source` on the segment (below): its sound is kept and captioned from a transcript.
 
 ## project.yaml schema
 
@@ -74,6 +76,7 @@ project:
   lexicon: lexicon.yaml         # pronunciation: inline {word: alias} or {word: {alias, ipa}}, or a YAML path
                                 #   (relative to this file). Azure: <sub alias> or <phoneme ipa>;
                                 #   Kokoro: the alias only. Captions keep the written word.
+  accent: accent2               # recolour the theme's accent: a palette key (accent2, ok, warn, …) or [r, g, b]
   theme: midnight               # themes/<name>.yaml
   voice: am_michael             # Kokoro voice (af_heart, am_adam, bm_george, …) or Azure voice name
   tts_speed: 0.96               # Azure: mapped to SSML prosody rate (1.0 = none)
@@ -107,6 +110,10 @@ segments:
     kind: footage
     source: clip.mp4            # relative to sources_dir; .png/.jpg/.webp = still held for the narration
     start: 49                   # seconds | "mm:ss.s" | "event:NAME" (not needed for stills)
+    audio: tts                  # tts (default) | source: keep this clip's own sound (a presenter's voice)
+                                #   instead of narration. Needs `duration`, speed 1.0, no `narration`.
+                                #   Captions come from a Whisper transcript in .vidbuild/transcripts/<id>.json;
+                                #   fix its text by hand and re-render (edits stick until source/start/duration change).
     speed: 1.0                  # >1 fast-forwards: plays duration*speed s of source
     crop: [0, 0.2, 1, 0.55]     # optional [x, y, w, h] fractions: frame a region (e.g. part of a phone screenshot)
     fin: 0.0                    # fade-in from black (cards default to theme dip)
@@ -156,6 +163,8 @@ or in `<project>/.vidbuild/events.json` (e.g. seeded from `vid find-event`).
 - **Pin a moment**: `vid contact clip.mp4 --start 44 --end 62 --every 2 --crop 0.6,0.0,0.4,0.35` then `view` the sheet; or `vid ocr-find clip.mp4 --text "Settings"`.
 - **Change the narrator**: set `project.voice` (e.g. `af_heart`) and re-render. With a preset, the preset's voice is the default.
 - **Fix a pronunciation**: add the word to `project.lexicon` (e.g. `Aashish: {ipa: "ˈɑːʃiːʃ"}` or `ROS: "R O S"`); only segments that use it re-synthesize.
+- **Keep a presenter's voice**: footage segments with `audio: source` and `duration: N` keep N seconds of the clip's own sound, captioned from its transcript. Correct names in `.vidbuild/transcripts/<id>.json` and re-render.
+- **Check phone legibility**: `vid phone-sheet out/<name>.mp4` and read the sheet; captions should be readable at that size.
 - **Candidates**: copy project.yaml → project-b.yaml, change voice/theme/pacing, render both.
 - **Add captions**: `project.captions: true` (applies to footage segments without a lower_third).
 - **New theme**: copy `themes/midnight.yaml`, tweak palette/fonts, set `project.theme`.

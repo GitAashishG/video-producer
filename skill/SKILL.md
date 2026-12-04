@@ -39,6 +39,10 @@ Run `vid doctor` first if anything seems off. If `vid` is missing, run
      checks must pass (decode, A/V, duration, loudness ≈-14 LUFS, true-peak).
    - Extract 4-6 frames at narration-critical times and `view` them: confirm
      each callout lands on the real on-screen event and nothing is clipped.
+   - `vid phone-sheet out/<name>.mp4` and `view` it: captions and cards must read at
+     390 px wide, where most people watch.
+   - Before the first render, `vid lint project.yaml`: fix the phrasing it flags and
+     check its length estimate against the target.
 7. **Iterate** on the spec (timings, callouts, narration). Re-render is cheap:
    unchanged clips are cached; only edited segments rebuild.
 8. **Final render**: `vid render project.yaml --quality final`, verify again.

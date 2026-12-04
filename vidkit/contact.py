@@ -7,18 +7,19 @@ from .theme import Theme
 
 
 def contact_sheet(media, out_png, start=0.0, end=None, every=3.0,
-                  cols=5, tile_w=384, theme="midnight", crop=None):
-    """Extract one frame every `every` seconds via ACCURATE seek, tile with
-    timestamp labels burned by PIL. crop = (x,y,w,h) as fractions, optional."""
+                  cols=5, tile_w=384, theme="midnight", crop=None, times=None):
+    """Extract one frame every `every` seconds (or at explicit `times`) via ACCURATE seek,
+    tile with timestamp labels burned by PIL. crop = (x,y,w,h) as fractions, optional."""
     from PIL import Image, ImageDraw
     th = Theme.load(theme)
     if end is None:
         end = media_duration(media)
-    times = []
-    t = start
-    while t < end - 1e-6:
-        times.append(round(t, 3))
-        t += every
+    if times is None:
+        times = []
+        t = start
+        while t < end - 1e-6:
+            times.append(round(t, 3))
+            t += every
     with tempfile.TemporaryDirectory() as td:
         frames = []
         vf = []
@@ -54,3 +55,13 @@ def contact_sheet(media, out_png, start=0.0, end=None, every=3.0,
         ensure_dir(Path(out_png).parent)
         sheet.save(out_png)
     return {"out": str(out_png), "frames": len(frames), "start": start, "end": end, "every": every}
+
+
+def phone_sheet(media, out_png, at=None, n=6, width=390, cols=3, theme="midnight"):
+    """Frames scaled to a phone held upright (390 px wide): the check that captions and
+    overlays still read where most people watch. Default: n frames from start to end."""
+    dur = media_duration(media)
+    if not at:
+        at = [round(0.5 + i * (dur - 1.0) / max(1, n - 1), 2) for i in range(n)]
+    rep = contact_sheet(media, out_png, times=at, cols=cols, tile_w=width, theme=theme)
+    return {**rep, "times": at, "width": width}

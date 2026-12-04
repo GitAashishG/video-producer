@@ -3,3 +3,4 @@ description: Silent evidence footage with burned-in labels; no narration, no mus
 project:
   music: none
   captions: false
+  accent: ok                # green

@@ -7,4 +7,5 @@ project:
   tts_speed: 1.0
   music: none
   captions: true
+  accent: accent2           # cyan: briefing and handoff share the engineer look
   length: [60, 150]

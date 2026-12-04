@@ -3,7 +3,7 @@ limits and a length estimate against the project's target range. Advisory, run b
 from __future__ import annotations
 import re
 
-# Measured on one 58-word script at speed 1.0 (creative/voices.md, 2026-12-03).
+# Measured on one 58-word technical script at speed 1.0 (2026-12-03).
 PACE_WPM = {
     "en-US-Andrew:DragonHDLatestNeural": 155,
     "en-US-Ava:DragonHDLatestNeural": 147,

@@ -19,6 +19,7 @@ SCHEMA = {
                 "preset": {"type": "string"},
                 "length": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
                 "lexicon": {"type": ["object", "string"]},
+                "accent": {"type": ["string", "array"]},
                 "name": {"type": "string"},
                 "theme": {"type": "string"},
                 "voice": {"type": "string"},
@@ -50,6 +51,7 @@ SCHEMA = {
                     "id": {"type": "string"},
                     "kind": {"type": "string", "enum": ["title", "footage"]},
                     "narration": {"type": "string"},
+                    "audio": {"type": "string", "enum": ["tts", "source"]},
                     "duration": {"type": "number"},
                     "source": {"type": "string"},
                     "start": {},
@@ -169,6 +171,16 @@ def semantic_errors(data):
         else:  # title
             if not seg.get("card"):
                 errs.append(f"{sid}: title segment needs 'card'")
-        if not seg.get("narration") and seg.get("duration") is None:
+        if seg.get("audio") == "source":
+            if seg["kind"] != "footage" or Path(seg.get("source") or "").suffix.lower() in IMAGE_EXT:
+                errs.append(f"{sid}: audio: source needs video footage")
+            if seg.get("narration"):
+                errs.append(f"{sid}: audio: source keeps the footage's voice; drop 'narration' "
+                            "(narrating over someone's recorded voice is a case-by-case call)")
+            if seg.get("duration") is None:
+                errs.append(f"{sid}: audio: source needs 'duration' (seconds of source to keep)")
+            if float(seg.get("speed", 1.0)) != 1.0:
+                errs.append(f"{sid}: audio: source plays at speed 1.0")
+        elif not seg.get("narration") and seg.get("duration") is None:
             errs.append(f"{sid}: needs 'narration' or explicit 'duration'")
     return errs
