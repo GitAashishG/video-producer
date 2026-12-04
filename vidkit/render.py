@@ -54,6 +54,7 @@ class Renderer:
     def run(self):
         self._tts()
         self._resolve_durations()
+        self._snap()
         self._source_audio()
         clips = [self._build_clip(seg) for seg in self.spec["segments"]]
         master = self._concat(clips)
@@ -82,10 +83,14 @@ class Renderer:
 
     # ---------- steps ----------
     def _tts(self):
-        items = [(s["id"], s["narration"]) for s in self.spec["segments"] if s.get("narration")]
+        def opts(s):
+            st = s.get("style", self.proj.get("voice_style"))
+            return {"style": None if st in (None, "none") else st, "degree": s.get("styledegree")}
+        items = [(s["id"], s["narration"], opts(s)) for s in self.spec["segments"] if s.get("narration")]
         if items:
             self.log(f"TTS: {len(items)} narration segments "
-                     f"({self.proj['tts_provider']}, voice={self.proj['voice']})")
+                     f"({self.proj['tts_provider']}, voice={self.proj['voice']}"
+                     f"{', style=' + self.proj['voice_style'] if self.proj.get('voice_style') else ''})")
             self.durs.update(ttsmod.synth_segments(items, self.adir,
                              voice=self.proj["voice"], speed=self.proj["tts_speed"],
                              provider=self.proj["tts_provider"],
@@ -101,6 +106,71 @@ class Renderer:
                 self.durs[s["id"]] = float(s["duration"])
             else:
                 self.durs[s["id"]] = 5.0
+
+    # ---------- music bed and beat grid ----------
+    def _music_cfg(self):
+        m = self.proj.get("music")
+        return m if isinstance(m, dict) else None
+
+    def _music_wav(self):
+        """The bed decoded once to 48 kHz stereo, cached by source size and mtime."""
+        m = self._music_cfg()
+        src = self.sources / m["file"]
+        st = src.stat()
+        out, key = self.bdir / "music-48k.wav", self.bdir / "music-48k.key"
+        sig = f"{src}|{st.st_size}:{int(st.st_mtime)}"
+        if not (out.exists() and key.exists() and key.read_text() == sig):
+            run(["ffmpeg", "-y", "-i", str(src), "-vn", "-ac", "2", "-ar", "48000", "-c:a", "pcm_f32le", str(out)])
+            key.write_text(sig)
+        return out
+
+    def _beat_grid(self):
+        from .beats import beat_grid
+        m = self._music_cfg()
+        return beat_grid(self._music_wav(), bpm=m.get("bpm"), offset=m.get("offset"), cache_dir=self.bdir)
+
+    def _snap(self):
+        """Move each segment boundary onto the music's beat grid, within `tolerance` later
+        or, for narrated segments, up to 0.4 s earlier into the trailing silence, so no word
+        is cut; falls back to half-beats. `snap: bar` holds to the next downbeat instead.
+        Logs what it couldn't snap."""
+        m = self._music_cfg()
+        if not m or m.get("snap", "beat") == "off":
+            return
+        g = self._beat_grid()
+        start, tol = float(m.get("start", 0)), float(m.get("tolerance", 0.25))
+        beats = [b - start for b in g["beats"] if b >= start]
+        bars = [b - start for b in g["downbeats"] if b >= start]
+        halves = sorted(beats + [b + g["period"] / 2 for b in beats])
+
+        def nearest(pts, x, lo, hi):
+            c = [p for p in pts if lo <= p <= hi]
+            return min(c, key=lambda p: abs(p - x)) if c else None
+
+        t, report = 0.0, []
+        for seg in self.spec["segments"][:-1]:
+            sid = seg["id"]; end = t + self.durs[sid]
+            mode = seg.get("snap", "off" if seg.get("audio") == "source" else m.get("snap", "beat"))
+            if mode == "off":
+                report.append({"id": sid, "mode": "off", "end": round(end, 3)}); t = end; continue
+            back = ttsmod.TAIL - 0.15 if seg.get("narration") else tol
+            if mode == "bar":  # hold to the next downbeat (at most one bar later)
+                p = nearest(bars, end - back, end - back, end + 4 * g["period"])
+            else:
+                p = nearest(beats, end, end - back, end + tol)
+                if p is None:
+                    p = nearest(halves, end, end - back, end + tol); mode = "half" if p is not None else mode
+            if p is None or p <= t + 0.2:
+                report.append({"id": sid, "mode": "unsnapped", "end": round(end, 3)}); t = end; continue
+            self.durs[sid] = p - t
+            report.append({"id": sid, "mode": mode, "end": round(p, 3), "moved": round(p - end, 3)})
+            t = p
+        (self.bdir / "snap.json").write_text(json.dumps({"bpm": g["bpm"], "offset": g["offset"], "start": start,
+                                                         "boundaries": report}, indent=2))
+        moved = [r for r in report if "moved" in r]
+        miss = [r["id"] for r in report if r["mode"] == "unsnapped"]
+        self.log(f"BEAT: {g['bpm']} BPM; snapped {len(moved)} of {len(report)} boundaries"
+                 f"{', unsnapped: ' + ', '.join(miss) if miss else ''}")
 
     def _source_audio(self):
         """Segments with `audio: source` keep the footage's own sound (a presenter's voice)
@@ -190,6 +260,13 @@ class Renderer:
             ov.append((p, 0, 0, max(0.0, t0), min(dur, t1), fd))
 
         fx = seg.get("fx", {})
+        card = seg.get("card") or {}
+        if seg["kind"] == "title" and card.get("style") == "plate" and card.get("title"):
+            p = self._save(self.gfx.plate_text(card), f"{seg['id']}_plate.png")
+            ov.append((p, 0, 0, float(card.get("text_in", 0.0)), dur, 0.04))
+        if fx.get("generated"):  # honest label on AI imagery
+            label = fx["generated"] if isinstance(fx["generated"], str) else "Generated"
+            add(self.gfx.tag(label), "gen", "top-right", 0, dur, 0.2)
         if fx.get("vignette"):
             add_full("vignette", self.gfx.vignette, 0, dur, 0.01)
         if fx.get("scrim", seg.get("lower_third") is not None):
@@ -270,8 +347,8 @@ class Renderer:
                  json.dumps(self.theme.data, sort_keys=True), _CODE_SIG,
                  f"cap={self.proj.get('captions')}:{self.proj.get('caption_margin', 64)}",
                  json.dumps(self.transcripts.get(seg["id"]))]  # hand-corrected captions re-render
-        if seg["kind"] == "footage":
-            src = self.sources / seg["source"]
+        if seg["kind"] == "footage" or (seg.get("card") or {}).get("image"):
+            src = self.sources / (seg["source"] if seg["kind"] == "footage" else seg["card"]["image"])
             if src.exists():
                 st = src.stat(); parts.append(f"{st.st_size}:{int(st.st_mtime)}")
         return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
@@ -286,13 +363,22 @@ class Renderer:
             return out
         inputs, fc = [], []
 
-        if seg["kind"] == "title":
+        W2, H2, df = int(self.W * 1.5), int(self.H * 1.5), max(1, int(round(dur * self.FPS)))
+        kb = lambda amt: (f"zoompan=z='1+{amt}*on/{df}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
+                          f"d=1:s={self.W}x{self.H}:fps={self.FPS}")
+        if seg["kind"] == "title" and seg["card"].get("style") == "plate":
+            card = seg["card"]   # a full-bleed still with a slow push-in; words come as an overlay
+            inputs += ["-loop", "1", "-framerate", str(self.FPS), "-t", f"{dur}", "-i", str(self.sources / card["image"])]
+            dim = float(card.get("dim", 0.0))
+            fc.append(f"[0:v]scale={W2}:{H2}:force_original_aspect_ratio=increase,crop={W2}:{H2},"
+                      f"eq=brightness={-dim:.3f},{kb(float(card.get('zoom', 0.06)))},setsar=1[base]")
+            fin = seg.get("fin", 0.0); fout = seg.get("fout", 0.0)
+        elif seg["kind"] == "title":
             card = seg["card"]
             img = self.gfx.card(card.get("style", "part"), card)
             cp = self._save(img, f"{sid}_card.png")
             inputs += ["-loop", "1", "-framerate", str(self.FPS), "-t", f"{dur}", "-i", str(cp)]
-            df = int(round(dur*self.FPS))
-            fc.append(f"[0:v]scale={int(self.W*1.5)}:{int(self.H*1.5)},"
+            fc.append(f"[0:v]scale={W2}:{H2},"
                       f"zoompan=z='min(zoom+0.0006,1.085)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
                       f"d={df}:s={self.W}x{self.H}:fps={self.FPS},setsar=1[base]")
             fin = seg.get("fin", self.theme.dip); fout = seg.get("fout", self.theme.dip)
@@ -316,7 +402,12 @@ class Renderer:
             fc.append(f"[0:v]{pre}scale={self.W}:{self.H}:force_original_aspect_ratio=increase,"
                       f"crop={self.W}:{self.H},gblur=sigma=26,eq=brightness=-0.13:saturation=0.9,setsar=1[bg]")
             fc.append(f"[0:v]{pre}scale={self.W}:{self.H}:force_original_aspect_ratio=decrease,setsar=1[fg]")
-            fc.append("[bg][fg]overlay=(W-w)/2:(H-h)/2[base]")
+            fkb = (seg.get("fx") or {}).get("kenburns")
+            if fkb and src.suffix.lower() in IMAGE_EXT:  # slow push-in on a still
+                amt = float(fkb.get("zoom", 0.06)) if isinstance(fkb, dict) else 0.06
+                fc.append(f"[bg][fg]overlay=(W-w)/2:(H-h)/2,scale={W2}:{H2},{kb(amt)},setsar=1[base]")
+            else:
+                fc.append("[bg][fg]overlay=(W-w)/2:(H-h)/2[base]")
             fin = seg.get("fin", 0.0); fout = seg.get("fout", 0.0)
 
         last = "base"; idx = 1
@@ -357,6 +448,20 @@ class Renderer:
     def _audio(self, total):
         order = [s["id"] for s in self.spec["segments"]]
         mix = self.bdir / "mix.wav"
+        mc = self._music_cfg()
+        if mc:  # a music track: ducked, dropped where asked, ending on the last segment
+            grid = self._beat_grid()
+            end_at = total - self.durs[order[-1]]
+            mutes, t = [], 0.0
+            for s in self.spec["segments"]:
+                if s.get("music_off"):
+                    mutes.append((t, t + self.durs[s["id"]]))
+                t += self.durs[s["id"]]
+            audiomod.build_mix_file(self.adir, order, mix, self._music_wav(), start=float(mc.get("start", 0)),
+                                    level=float(mc.get("level", 0.4)), duck_db=float(mc.get("duck_db", 8)),
+                                    total_dur=total, durations=self.durs, end_at=end_at,
+                                    end=mc.get("end", "hit"), beat=grid["period"], mutes=mutes)
+            return mix
         m = self.theme.music
         audiomod.build_mix(self.adir, order, mix, music=self.proj["music"],
                            base_level=m["base_level"], duck_db=m["duck_db"], total_dur=total,

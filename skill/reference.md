@@ -70,7 +70,7 @@ Record the chosen time as an `event:` (below) and reference it with `start: even
 project:
   name: my-demo                 # output filename stem
   preset: handoff               # presets/<name>.yaml: voice, TTS, music, captions, length for a video type.
-                                #   product-demo | technical-briefing | handoff | daily-status | evidence-clip.
+                                #   product-demo | technical-briefing | handoff | daily-status | evidence-clip | launch-reel.
                                 #   Anything set here in project: overrides the preset.
   length: [60, 150]             # target seconds; vid lint estimates the length and warns outside it
   lexicon: lexicon.yaml         # pronunciation: inline {word: alias} or {word: {alias, ipa}}, or a YAML path
@@ -79,13 +79,25 @@ project:
   accent: accent2               # recolour the theme's accent: a palette key (accent2, ok, warn, …) or [r, g, b]
   theme: midnight               # themes/<name>.yaml
   voice: am_michael             # Kokoro voice (af_heart, am_adam, bm_george, …) or Azure voice name
+  voice_style: joyful           # Azure voices with styles (MAI, some neural): mstts:express-as for every line;
+                                #   override per segment with style / styledegree
   tts_speed: 0.96               # Azure: mapped to SSML prosody rate (1.0 = none)
   tts_provider: kokoro          # kokoro (local) | azure (Azure Speech REST)
   tts_region: eastus2           # azure only; or AZURE_SPEECH_REGION
   # azure reads the key ONLY from $AZURE_SPEECH_KEY, never from the spec:
   #   export AZURE_SPEECH_KEY=$(az cognitiveservices account keys list -n <res> -g <rg> --query key1 -o tsv)
   # billed characters accumulate in .vidbuild/audio/tts_usage.json
-  music: ambient                # ambient | none
+  music: ambient                # ambient | none | a track (below)
+  # music:                      # a real music bed: ducked under the voice, cut points snapped to its beat
+  #   file: music/track.mp3     # relative to sources_dir; any format ffmpeg reads
+  #   bpm: 128                  # optional: skips tempo detection (detected to ~0.02 BPM otherwise)
+  #   offset: 0.21              # optional: first beat in seconds (detected otherwise)
+  #   start: 0                  # seconds into the track where the video starts
+  #   level: 0.4                # bed gain
+  #   duck_db: 8                # attenuation under speech (6-9 keeps the pulse)
+  #   snap: beat                # beat | bar | off: move segment boundaries onto the grid (per segment too)
+  #   tolerance: 0.25           # seconds a boundary may move later when snapping to a beat
+  #   end: hit                  # hit: rings one beat into the last segment, then silence | cut | fade
   captions: false               # burn PNG captions on footage w/o a lower_third
   caption_margin: 64            # px from the bottom; raise (e.g. 150) to clear a UI timeline in the footage; also per segment
   sources_dir: /abs/path        # default: the project.yaml's folder
@@ -96,14 +108,18 @@ segments:
   - id: intro
     kind: title
     card:
-      style: hero               # hero | part | outro
+      style: hero               # hero | part | outro | plate
       kicker: "PRODUCT NAME"
       title: "THE HEADLINE"
       subtitle: "one-line value prop"
       # part style: add  part: "02"
       # outro style: add chips: ["a","b","c"]
+      # plate style: a full-bleed still with a slow push-in and 1-2 words over it:
+      #   image: plates/sky.png (sources_dir), size: 10 (% of frame height), y: 0.5,
+      #   tone: light | dark, weight: regular, dim: 0.12 (darken), zoom: 0.06, text_in: 0 (s)
       accent: accent            # accent | accent2 (palette key)
     narration: "Spoken line. Segment duration = this line's length."
+    style: excited              # optional voice style for this line (and styledegree: 0.01-2)
 
   # ---- footage ----
   - id: step1
@@ -122,6 +138,11 @@ segments:
       vignette: true
       scrim: true               # auto-on when lower_third present
       alert_frame: {color: danger, at: 3.2, until: 9.9}
+      kenburns: {zoom: 0.06}    # stills only: slow push-in over the segment
+      generated: true           # small "Generated" tag top right (or a string for other text)
+    snap: beat                  # beat | bar | off: this segment's end on the music grid (default: project music.snap;
+                                #   off for audio: source). bar holds to the next downbeat.
+    music_off: true             # drop the music bed under this segment; it comes back on the grid
     lower_third: {kicker: "LABEL", title: "Line one|Line two", at: 0.8, until: 8, accent: accent}
     camera_tag: {badge: info, text: "LIVE CAMERA", anchor: abovecam, at: 9.5}
     callouts:
@@ -148,7 +169,7 @@ Overlays fade out so they're gone at `until`; back-to-back captions never overla
 
 ### Card styles
 `hero` (shield + kicker + big title + subtitle), `part` (PART NN + title + sub),
-`outro` (shield + title + chips + subtitle).
+`outro` (shield + title + chips + subtitle), `plate` (full-bleed still + 1-2 words; no captions).
 
 ### Event references
 Anchor any `start`/`at`/`until` to a named event: `start: "event:step1"`.
@@ -167,6 +188,10 @@ or in `<project>/.vidbuild/events.json` (e.g. seeded from `vid find-event`).
 - **Check phone legibility**: `vid phone-sheet out/<name>.mp4` and read the sheet; captions should be readable at that size.
 - **Candidates**: copy project.yaml → project-b.yaml, change voice/theme/pacing, render both.
 - **Add captions**: `project.captions: true` (applies to footage segments without a lower_third).
+- **Cut to music**: set `project.music` to a track; boundaries snap to its beats (narrated segments may end up
+  to 0.4 s early, inside their trailing silence, so no word is cut). `.vidbuild/snap.json` lists every boundary
+  and how far it moved; the render log names any it couldn't snap. Set `snap: bar` on structural cuts.
+- **Hook plates**: title segments with `card: {style: plate, image, title}` and `duration` of two beats each.
 - **New theme**: copy `themes/midnight.yaml`, tweak palette/fonts, set `project.theme`.
 
 ## Gotchas / why things are the way they are

@@ -1,0 +1,11 @@
+# Launch reel: a hype reel for a big moment. Story-led, expressive voice, a real music bed cut on the beat.
+description: Hype reel with title plates over stills, an expressive voice and a beat-synced music bed.
+project:
+  tts_provider: azure
+  tts_region: eastus2
+  voice: en-US-Harper:MAI-Voice-2.1-Flash
+  voice_style: joyful       # per segment: style (joyful, excited, hopeful, ...) and styledegree
+  tts_speed: 1.0
+  music: none               # set a track: {file, bpm?, start?, level?, duck_db?, snap?, end?}
+  captions: true
+  length: [45, 90]          # seconds; vid lint warns outside this

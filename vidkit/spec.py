@@ -23,10 +23,24 @@ SCHEMA = {
                 "name": {"type": "string"},
                 "theme": {"type": "string"},
                 "voice": {"type": "string"},
+                "voice_style": {"type": "string"},
                 "tts_speed": {"type": "number"},
                 "tts_provider": {"type": "string", "enum": ["kokoro", "azure"]},
                 "tts_region": {"type": "string"},
-                "music": {"type": "string", "enum": ["ambient", "none"]},
+                "music": {"oneOf": [
+                    {"type": "string", "enum": ["ambient", "none"]},
+                    {"type": "object", "required": ["file"], "additionalProperties": False,
+                     "properties": {
+                         "file": {"type": "string"},
+                         "bpm": {"type": "number", "exclusiveMinimum": 0},
+                         "offset": {"type": "number"},
+                         "start": {"type": "number", "minimum": 0},
+                         "level": {"type": "number", "exclusiveMinimum": 0},
+                         "duck_db": {"type": "number", "minimum": 0},
+                         "snap": {"type": "string", "enum": ["beat", "bar", "off"]},
+                         "tolerance": {"type": "number", "minimum": 0},
+                         "end": {"type": "string", "enum": ["hit", "cut", "fade"]},
+                     }}]},
                 "captions": {"type": "boolean"},
                 "caption_margin": {"type": "integer"},
                 "sources_dir": {"type": "string"},
@@ -51,6 +65,10 @@ SCHEMA = {
                     "id": {"type": "string"},
                     "kind": {"type": "string", "enum": ["title", "footage"]},
                     "narration": {"type": "string"},
+                    "style": {"type": "string"},
+                    "styledegree": {"type": "number", "minimum": 0.01, "maximum": 2},
+                    "snap": {"type": "string", "enum": ["beat", "bar", "off"]},
+                    "music_off": {"type": "boolean"},
                     "audio": {"type": "string", "enum": ["tts", "source"]},
                     "duration": {"type": "number"},
                     "source": {"type": "string"},
@@ -169,8 +187,14 @@ def semantic_errors(data):
             if seg.get("start") is None and Path(src or "").suffix.lower() not in IMAGE_EXT:
                 errs.append(f"{sid}: footage segment needs 'start' (stills don't)")
         else:  # title
-            if not seg.get("card"):
+            card = seg.get("card")
+            if not card:
                 errs.append(f"{sid}: title segment needs 'card'")
+            elif card.get("style") == "plate":
+                if not card.get("image"):
+                    errs.append(f"{sid}: plate card needs 'image' (a still in sources_dir)")
+                elif not (sources_dir / card["image"]).exists():
+                    errs.append(f"{sid}: plate image not found: {sources_dir / card['image']}")
         if seg.get("audio") == "source":
             if seg["kind"] != "footage" or Path(seg.get("source") or "").suffix.lower() in IMAGE_EXT:
                 errs.append(f"{sid}: audio: source needs video footage")
@@ -183,4 +207,7 @@ def semantic_errors(data):
                 errs.append(f"{sid}: audio: source plays at speed 1.0")
         elif not seg.get("narration") and seg.get("duration") is None:
             errs.append(f"{sid}: needs 'narration' or explicit 'duration'")
+    music = data["project"].get("music")
+    if isinstance(music, dict) and not (sources_dir / music["file"]).exists():
+        errs.append(f"music file not found: {sources_dir / music['file']}")
     return errs

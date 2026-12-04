@@ -48,9 +48,10 @@ vid render  project.yaml --quality final
 ```
 
 ## What's in the box
-- **Neural narration**: Kokoro (local) or Azure Speech (`tts_provider: azure`, key from `$AZURE_SPEECH_KEY`), incremental TTS cache, swappable voices.
-- **Original ambient music** synthesized per-length with sidechain ducking, stereo.
-- **Graphics**: themed title/part/outro cards, lower-thirds, safety/info badges,
+- **Neural narration**: Kokoro (local) or Azure Speech (`tts_provider: azure`, key from `$AZURE_SPEECH_KEY`), incremental TTS cache, swappable voices, and per-line voice styles (`style: excited`) on Azure voices that have them.
+- **Music**: a track of your own (`music: {file: …}`), ducked under the voice, with segment cuts snapped to its beats or bars, drop-outs per segment and an ending on a hit; or an original ambient bed synthesized per length.
+- **Graphics**: themed title/part/outro cards, full-bleed title plates (1-2 words over a still),
+  Ken Burns push-ins on stills, a "Generated" tag for AI imagery, lower-thirds, safety/info badges,
   config callout cards, alert frames — all PNG overlays (Pillow, not ffmpeg
   drawtext), so typography is crisp and fully styleable via `themes/`.
 - **Assisted event detection** (`vid find-event`, `vid ocr-find`) to pin on-screen

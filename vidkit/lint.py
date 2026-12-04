@@ -9,6 +9,7 @@ PACE_WPM = {
     "en-US-Ava:DragonHDLatestNeural": 147,
     "en-US-Emma:DragonHDLatestNeural": 148,
     "en-US-Brian:DragonHDLatestNeural": 131,
+    "en-US-Harper:MAI-Voice-2.1-Flash": 166,   # joyful, while speaking (hype script, 2026-12-04)
     "af_heart": 144,
     "am_michael": 132,
 }

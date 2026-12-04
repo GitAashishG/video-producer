@@ -131,6 +131,41 @@ class Gfx:
                 self._text(d, (W//2, 745), fields["subtitle"], self._fit(d, fields["subtitle"], "demi", 36), self._c("accent2"), "mm")
         return img.convert("RGB")
 
+    def plate_text(self, fields):
+        """Transparent full-frame layer for a title plate: 1-2 words, centred, sized as a
+        share of frame height (`size`, default 10%), at `y` (0-1, default 0.5). `tone`
+        light (default, white with a soft shadow) or dark (ink)."""
+        W, H = self.W, self.H
+        img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        t = fields.get("title", "")
+        if not t:
+            return img
+        cap = H * float(fields.get("size", 10)) / 100   # ascender-to-baseline height
+        f = self._fit(d, t, fields.get("weight", "regular"), int(cap / 0.73), maxw=W - 240, floor=0.4)
+        dark = fields.get("tone") == "dark"
+        fill = self._c("bg") if dark else (255, 255, 255, 255)
+        shadow = None if dark else ((0, 0, 0, 120), 3)
+        self._text(d, (W // 2, int(H * float(fields.get("y", 0.5)))), t, f, fill, "mm", shadow)
+        if fields.get("subtitle"):
+            sf = self._fit(d, fields["subtitle"], "medium", max(28, int(cap * 0.32)), maxw=W - 240)
+            self._text(d, (W // 2, int(H * float(fields.get("y", 0.5)) + cap * 0.95)), fields["subtitle"], sf,
+                       fill if dark else (255, 255, 255, 220), "mm", shadow)
+        return img
+
+    def tag(self, text="Generated"):
+        """A small, quiet pill for labels such as "Generated" on AI imagery."""
+        f = self._f("medium", 28)
+        tmp = ImageDraw.Draw(Image.new("RGBA", (4, 4)))
+        tw, th = self._tw(tmp, text, f)
+        cw, ch = tw + 36, 46
+        img = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle([0, 0, cw - 1, ch - 1], radius=ch // 2, fill=(8, 9, 14, 150),
+                            outline=(255, 255, 255, 70), width=1)
+        self._text(d, (cw // 2, ch // 2), text, f, (255, 255, 255, 230), "mm")
+        return img
+
     # ---------- overlays ----------
     def lower_third(self, kicker, title, accent="accent"):
         cw, ch = 1000, 200
