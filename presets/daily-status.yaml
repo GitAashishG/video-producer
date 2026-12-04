@@ -1,5 +1,5 @@
-# Daily status: the director's private morning report, watched on a phone.
-description: Private morning status report; phone-first, no music, hard cap 2:00.
+# Daily status: a status report for the director, made only when he asks; watched on a phone.
+description: Private status report on request; phone-first, no music, hard cap 2:00.
 project:
   tts_provider: azure
   tts_region: eastus2
